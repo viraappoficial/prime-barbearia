@@ -1686,8 +1686,10 @@ async function buildTimes(){
   const quem = escolhido ? roster.filter(b=>b.id===escolhido.id) : roster;
   const dur = primeDuracaoServicos(state.services);
   const livresSem = primeHorariosLivres(quem, d.getDay(), dur, dayAppts, dayBlocks);
-  const outros = reservas.filter(r=>!r.minha).map(r=>({ barberId:r.barber_id, time:r.time, duration:r.duration }));
-  const livresCom = outros.length ? primeHorariosLivres(quem, d.getDay(), dur, dayAppts.concat(outros), dayBlocks) : livresSem;
+  // "reservando" = o horário cruza de verdade com a reserva de outra pessoa (a regra do buraco só vale pra agendamentos fechados)
+  const outros = reservas.filter(r=>!r.minha).map(r=>{ const s0 = primeHhmmToMin(r.time); return { barberId:r.barber_id, ini:s0, fim:s0+Number(r.duration||SLOT_MIN) }; });
+  const livresCom = new Map();
+  livresSem.forEach((ids, t)=>{ const sobra = new Set([...ids].filter(id=>!outros.some(o=>o.barberId===id && o.ini < t+dur && t < o.fim))); if(sobra.size) livresCom.set(t, sobra); });
   primeLivresAgora = livresCom;
   box.innerHTML='';
   let slotCount = 0, heldCount = 0, minhaVisivel = false;
