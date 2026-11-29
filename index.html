@@ -421,6 +421,12 @@ footer{border-top:1px solid var(--dourado-dim);padding:3.5rem clamp(1.2rem,6vw,4
 .chip:hover{border-color:var(--verde-neon);color:var(--prata)}
 .chip.active{background:var(--verde-prime);border-color:var(--verde-prime);color:#fff}
 .chip small{display:block;font-size:.68rem;letter-spacing:.08em;opacity:.7}
+.chip.held{position:relative;border-style:dashed;border-color:var(--alerta);color:var(--alerta);cursor:not-allowed;opacity:.9;display:flex;flex-direction:column;align-items:center;line-height:1.15}
+.chip.held small{display:block;font-size:.58rem;letter-spacing:.04em;text-transform:uppercase;opacity:.85}
+.w-hold{display:none;margin:.8rem 0 .2rem;padding:.7rem .85rem;border:1px solid var(--verde-neon);border-radius:8px;background:rgba(53,197,88,.08);font-size:.84rem;line-height:1.45}
+.w-hold b{color:var(--verde-neon);font-variant-numeric:tabular-nums}
+.w-held-leg{display:none;margin:.7rem 0 0;font-size:.74rem;color:var(--prata-dim);line-height:1.45}
+.w-held-leg i{display:inline-block;width:.7rem;height:.7rem;border:1px dashed var(--alerta);border-radius:3px;margin-right:.35rem;vertical-align:-1px}
 .chip.taken{position:relative;opacity:.45;border-color:var(--erro);color:var(--erro);cursor:not-allowed}
 .chip.taken:hover{border-color:var(--erro);color:var(--erro)}
 .wsvc-cats{display:flex;gap:.5rem;margin-bottom:1rem;flex-wrap:wrap}
@@ -1014,6 +1020,7 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
 
     <div class="wstep" data-step="4">
       <div class="chips" id="wTime"></div>
+      <div class="w-held-leg" id="wHeldLeg"><i></i>Horário com <b>reservando</b>: outra pessoa está escolhendo agora. Se ela não concluir em até 5 minutos, ele volta a ficar livre.</div>
       <div id="wWaitlist" style="display:none"></div>
     </div>
 
@@ -1057,6 +1064,7 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
 
     <div class="w-resumo" id="wResumo" style="display:none" aria-live="polite"></div>
 
+    <div class="w-hold" id="wHold" role="status" aria-live="polite"></div>
     <div class="wizard-nav" id="wWizardNav">
       <button class="btn btn-ghost" id="wBack" disabled>← Voltar</button>
       <button class="btn btn-primary" id="wNext" disabled>Próximo →</button>
@@ -1272,7 +1280,7 @@ const steps = [...document.querySelectorAll('.wstep')];
 const labels = ["Escolha o serviço","Escolha o barbeiro","Escolha o dia","Escolha o horário","Seus dados"];
 
 function openModal(){ modal.classList.add('open'); document.body.style.overflow='hidden'; buildDays(); primeRenderServiceChips(); if(primeIsLoggedIn() && typeof caCarregaPlanoReal==='function') caCarregaPlanoReal().then(()=>{ primeRenderServiceChips(); render(); }); }
-function closeModal(){ if(!pendingBooking) state.reagendarDe = null; modal.classList.remove('open'); const appOpen = document.querySelector('#clientApp.open,#barberApp.open'); if(!appOpen) document.body.style.overflow=''; }
+function closeModal(){ if(!pendingBooking){ state.reagendarDe = null; if(typeof primeLiberarReserva==='function') primeLiberarReserva(); } modal.classList.remove('open'); const appOpen = document.querySelector('#clientApp.open,#barberApp.open'); if(!appOpen) document.body.style.overflow=''; }
 function closeAuthPrompt(){ document.getElementById('authPromptModal').classList.remove('open'); }
 function dismissAuthPrompt(){ pendingBooking=null; pendingProductCatalog=false; closeAuthPrompt(); }
 function authPromptGo(kind){
@@ -1334,6 +1342,9 @@ function render(){
     const payBtn = document.getElementById('wPayNow');
     if(payBtn) payBtn.style.display = (lastBookedPago || lastBookedPlano) ? 'none' : '';
   }
+  if((state.step<=3 || state.step>=6) && primeHold) primeLiberarReserva();   // saiu da escolha de horário: solta a reserva (no passo 6 o agendamento já existe)
+  if((state.step===4 || state.step===5) && primeHold) primeHoldPintar(); else if(state.step!==4) primeHoldBanner('');
+  primeSyncPoll();
   steps.forEach(s=>s.classList.toggle('active', +s.dataset.step===state.step));
   document.getElementById('stepLabel').textContent = state.step===6 ? 'Tudo certo!' : state.step===7 ? 'Pagamento' : `Passo ${state.step} de 5 — ${labels[state.step-1]}`;
   for(let i=1;i<=5;i++) document.getElementById('p'+i).classList.toggle('done', i<=state.step);
@@ -1464,8 +1475,7 @@ document.getElementById('wCouponApply').addEventListener('click', async ()=>{
   msgEl.style.color = 'var(--verde-neon)';
   render();
 });
-chipSelect('wDay', c=>{ state.day=c.dataset.iso; state.dayLabel=c.dataset.label; state.time=null; buildTimes(); });
-chipSelect('wTime', c=>{ state.time=c.dataset.v; });
+chipSelect('wDay', c=>{ state.day=c.dataset.iso; state.dayLabel=c.dataset.label; state.time=null; primeLiberarReserva(); buildTimes(); });
 
 // próximos 10 dias com funcionamento
 const DIAS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
@@ -1553,6 +1563,76 @@ function primeBlockedBarberIdsAt(blocks, slotStart, slotEnd){
   });
   return ids;
 }
+// ══ Reserva temporária de horário (5 min) — a "cadeira do cinema" ══
+// A trava de verdade é do banco (agendamento sobreposto é recusado). Aqui o horário tocado fica reservado pra esta sessão
+// e aparece como "reservando" pros outros; se a pessoa desistir ou o tempo acabar, ele volta pra lista.
+const primeHoldToken = (()=>{ try{ let t = sessionStorage.getItem('primeHoldTok'); if(!t){ t = (crypto.randomUUID ? crypto.randomUUID() : (Math.random().toString(36)+Date.now().toString(36)+Math.random().toString(36)).replace(/\./g,'')); sessionStorage.setItem('primeHoldTok', t); } return t; }catch(e){ return 'tok'+Math.random().toString(36).slice(2)+Date.now().toString(36)+Math.random().toString(36).slice(2); } })();
+let primeHold = null, primeHoldTick = null, primePollTimer = null, primeLivresAgora = new Map();
+async function primeFetchReservas(day){
+  const { data, error } = await sb.rpc('reservas_ativas', { p_day: day, p_token: primeHoldToken });
+  if(error){ console.error('reservas_ativas', error); return []; }
+  return data || [];
+}
+function primeHoldBanner(msg){
+  const el = document.getElementById('wHold'); if(!el) return;
+  if(!msg){ el.style.display = 'none'; el.innerHTML = ''; return; }
+  el.style.display = 'block'; el.innerHTML = msg;
+}
+function primeHoldPintar(){
+  if(!primeHold) return;
+  const resta = Math.max(0, Math.round((primeHold.expira - Date.now())/1000));
+  if(resta <= 0){ primeHoldExpirou(); return; }
+  primeHoldBanner(`⏳ Horário <b>${primeHold.time}</b> reservado para você por <b>${Math.floor(resta/60)}:${String(resta%60).padStart(2,'0')}</b>. Conclua o agendamento para garantir.`);
+}
+async function primeHoldExpirou(){
+  primeHold = null; clearInterval(primeHoldTick); primeHoldTick = null;
+  state.time = null; if(state.barberId==='any') state.holdBarberId = null;
+  primeHoldBanner('Sua reserva expirou. Escolha o horário de novo.');
+  if(state.step===5){ state.step = 4; }
+  await buildTimes(); render();
+}
+async function primeLiberarReserva(){
+  const tinha = !!primeHold;
+  primeHold = null; clearInterval(primeHoldTick); primeHoldTick = null; primeHoldBanner('');
+  if(tinha){ try{ await sb.rpc('liberar_horario', { p_token: primeHoldToken }); }catch(e){ console.error('liberar_horario', e); } }
+}
+// atualiza a lista de horários sozinha enquanto a pessoa está escolhendo (e quando volta pra aba)
+function primeSyncPoll(){
+  const ativo = state.step===4 && !!state.day && modal.classList.contains('open') && !document.hidden;
+  if(ativo && !primePollTimer) primePollTimer = setInterval(()=>{ if(state.step===4 && !document.hidden) buildTimes(); }, 10000);
+  if(!ativo && primePollTimer){ clearInterval(primePollTimer); primePollTimer = null; }
+}
+document.addEventListener('visibilitychange', ()=>{ if(!document.hidden && state.step===4 && state.day) buildTimes(); primeSyncPoll(); });
+async function primeEscolherHorario(chip){
+  const t = primeHhmmToMin(chip.dataset.v), dur = primeDuracaoServicos(state.services);
+  const livres = primeLivresAgora.get(t); const ids = livres ? [...livres] : [];
+  const roster = typeof primeGetBarberRoster==='function' ? primeGetBarberRoster() : [];
+  const fav = (typeof primeGetAccount==='function' && primeGetAccount() || {}).favoriteBarber;
+  let ordem;
+  if(state.barberId && state.barberId!=='any') ordem = [state.barberId];
+  else ordem = ids.slice().sort((a,b)=>{ const na = (roster.find(x=>x.id===a)||{}).name, nb = (roster.find(x=>x.id===b)||{}).name; return (nb===fav) - (na===fav); });
+  chip.disabled = true;
+  let ok = null, motivo = 'ocupado';
+  for(const id of ordem){
+    const { data, error } = await sb.rpc('reservar_horario', { p_barber: id, p_day: state.day, p_time: chip.dataset.v, p_duration: dur, p_token: primeHoldToken });
+    if(error){ console.error('reservar_horario', error); motivo = 'erro'; continue; }
+    if(data && data.ok){ ok = { id, expira: Date.parse(data.expira) }; break; }
+    motivo = (data && data.motivo) || 'ocupado';
+  }
+  if(!ok){
+    state.time = null; clearInterval(primeHoldTick); primeHold = null;
+    await buildTimes();
+    primeHoldBanner(motivo==='reservado' ? 'Esse horário acabou de ser reservado por outra pessoa. Se ela desistir, ele volta em instantes — você pode tentar de novo.' : motivo==='erro' ? 'Não foi possível reservar agora. Tente de novo.' : 'Esse horário acabou de ser ocupado. Escolha outro.');
+    render(); return;
+  }
+  state.time = chip.dataset.v; state.holdBarberId = ok.id;
+  primeHold = { barberId: ok.id, day: state.day, time: state.time, expira: ok.expira };
+  document.querySelectorAll('#wTime .chip').forEach(x=>x.classList.toggle('active', x.dataset.v===state.time));
+  clearInterval(primeHoldTick); primeHoldTick = setInterval(primeHoldPintar, 1000); primeHoldPintar();
+  render();
+}
+document.getElementById('wTime').addEventListener('click', e=>{ const c = e.target.closest('.chip'); if(!c || c.disabled || c.classList.contains('held')) return; primeEscolherHorario(c); });
+
 // ══ Agenda flexível: horário livre sem grade fixa ══
 // Cada serviço tem duração (services.duration_min); o agendamento ocupa [início, início+duração).
 // Os horários oferecidos andam de 15 em 15 min, mais os "encostados" (logo depois de um agendamento
@@ -1593,28 +1673,36 @@ function primeHorariosLivres(roster, weekday, dur, appts, blocks){
 }
 function primeMinToHhmm(t){ return String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0'); }
 async function buildTimes(){
-  const box=document.getElementById('wTime'); box.innerHTML='';
-  if(!state.day) return;
+  const box=document.getElementById('wTime');
+  if(!state.day){ box.innerHTML=''; return; }
   await primeEnsureBarberRoster();
-  const d=new Date(state.day+'T12:00:00');
-  if(!HORARIOS[d.getDay()]) return;
-  const now=new Date(); const isToday = state.day===primeLocalDate(now);
-  const dayAppts = await primeFetchDayAppointments(state.day);
-  const dayBlocks = await primeFetchDayBlocks(state.day);
+  const dia = state.day, d=new Date(dia+'T12:00:00');
+  if(!HORARIOS[d.getDay()]){ box.innerHTML=''; return; }
+  const now=new Date(); const isToday = dia===primeLocalDate(now);
+  const [dayAppts, dayBlocks, reservas] = await Promise.all([primeFetchDayAppointments(dia), primeFetchDayBlocks(dia), primeFetchReservas(dia)]);
+  if(dia!==state.day) return;   // trocou de dia enquanto carregava
   const escolhido = primeWizardBarber();
   const roster = typeof primeGetBarberRoster==='function' ? primeGetBarberRoster() : [];
   const quem = escolhido ? roster.filter(b=>b.id===escolhido.id) : roster;
   const dur = primeDuracaoServicos(state.services);
-  const livres = primeHorariosLivres(quem, d.getDay(), dur, dayAppts, dayBlocks);
-  let slotCount = 0;
-  [...livres.keys()].sort((a,b)=>a-b).forEach(t=>{
+  const livresSem = primeHorariosLivres(quem, d.getDay(), dur, dayAppts, dayBlocks);
+  const outros = reservas.filter(r=>!r.minha).map(r=>({ barberId:r.barber_id, time:r.time, duration:r.duration }));
+  const livresCom = outros.length ? primeHorariosLivres(quem, d.getDay(), dur, dayAppts.concat(outros), dayBlocks) : livresSem;
+  primeLivresAgora = livresCom;
+  box.innerHTML='';
+  let slotCount = 0, heldCount = 0, minhaVisivel = false;
+  [...livresSem.keys()].sort((a,b)=>a-b).forEach(t=>{
     if(isToday && t <= now.getHours()*60+now.getMinutes()+30) return;
-    const timeStr = primeMinToHhmm(t);
+    const timeStr = primeMinToHhmm(t), held = !livresCom.has(t);
     slotCount++;
     const btn=document.createElement('button');
-    btn.className='chip'; btn.dataset.v=timeStr; btn.textContent=timeStr;
+    btn.className='chip'+(held?' held':''); btn.dataset.v=timeStr;
+    if(held){ heldCount++; btn.disabled = true; btn.innerHTML = timeStr+'<small>reservando</small>'; btn.title = 'Outra pessoa está reservando este horário. Se ela desistir, ele volta a ficar livre.'; }
+    else { btn.textContent = timeStr; if(primeHold && primeHold.day===dia && primeHold.time===timeStr){ btn.classList.add('active'); minhaVisivel = true; } }
     box.appendChild(btn);
   });
+  if(primeHold && primeHold.day===dia && !minhaVisivel && state.time===primeHold.time){ /* a própria reserva sempre continua válida */ }
+  const leg = document.getElementById('wHeldLeg'); if(leg) leg.style.display = heldCount ? 'block' : 'none';
   if(!slotCount) box.innerHTML = '<p style="color:var(--prata-dim);font-size:.88rem;grid-column:1/-1">Sem horário livre para esse tempo de atendimento (~'+dur+' min).</p>';
   baRenderWaitlistCTA(slotCount===0);
 }
@@ -1711,6 +1799,10 @@ async function renderBarberStep(){
 // "sem preferência": no fim, fica com o primeiro barbeiro livre nesse dia+horário (o favorito tem prioridade)
 async function primeAssignBarber(){
   await primeEnsureBarberRoster();
+  if(primeHold && primeHold.time===state.time && primeHold.day===state.day){   // a reserva já fixou o barbeiro
+    const rb = (typeof primeGetBarberRoster==='function' ? primeGetBarberRoster() : []).find(x=>x.id===primeHold.barberId);
+    if(rb){ state.barber = rb.name; state.barberId = rb.id; return true; }
+  }
   const roster = typeof primeGetBarberRoster==='function' ? primeGetBarberRoster() : [];
   const acc = typeof primeGetAccount==='function' ? primeGetAccount() : null;
   const fav = acc && acc.favoriteBarber;
@@ -3515,6 +3607,7 @@ function caResumeBookingIfPending(){
   if(!pendingBooking) return;
   const p = pendingBooking; pendingBooking = null;
   state.services = p.services; state.day = p.day; state.dayLabel = p.dayLabel; state.time = p.time; state.barber = p.barber; state.barberId = p.barberId; state.step = 5;
+  if(state.barberId==='any' && primeHold && primeHold.time===p.time && typeof primeGetBarberRoster==='function'){ const rb = primeGetBarberRoster().find(x=>x.id===primeHold.barberId); if(rb){ state.barber = rb.name; state.barberId = rb.id; } }
   openModal();
   render();
 }
@@ -13354,6 +13447,7 @@ async function baBuildAgendaGeral(tlBox){
   const { data, error } = await sb.from('appointments').select('*').eq('day', dia).neq('status','cancelado');
   if(error){ console.error('baBuildAgendaGeral', error); tlBox.innerHTML = prEmpty('Não foi possível carregar a agenda agora. Tente de novo.'); return; }
   const appts = (data||[]).map(primeApptFromRow), ids = new Set(appts.map(a=>a.barberId));
+  let reservas = []; try{ const { data: rv } = await sb.rpc('reservas_ativas', { p_day: dia, p_token: '' }); reservas = rv||[]; }catch(e){ console.error('reservas_ativas', e); }
   const valorDe = lista => lista.reduce((s,a)=>s+(a.services||(a.service?[a.service]:[])).reduce((t,n)=>t+(SVC_PRICES[n]||0),0),0);
   const cols = baGetRoster().filter(b=>b.role!=='vendas' && (b.isBarber || ids.has(b.id))).map(b=>{
     const h = resolveBarberHours(b, dow), lista = appts.filter(a=>a.barberId===b.id), byTime = {};
@@ -13361,13 +13455,15 @@ async function baBuildAgendaGeral(tlBox){
     const ativos = lista.filter(a=>a.status!=='nao_compareceu');
     const wins = baJanelasLivres(h, lista);
     const ocup = lista.filter(a=>a.time && a.status!=='cancelado' && a.status!=='nao_compareceu').map(a=>{ const t0 = Number(a.time.slice(0,2))*60+Number(a.time.slice(3,5)); return [t0, t0+(a.duration>0?Number(a.duration):SLOT_MIN)]; });
-    return { b, h, lista, byTime, wins, ocup, n:ativos.length, valor:valorDe(ativos) };
+    const hold = {}; reservas.filter(r=>r.barber_id===b.id).forEach(r=>{ hold[r.time] = r; });
+    return { b, h, lista, byTime, wins, ocup, hold, n:ativos.length, valor:valorDe(ativos) };
   });
   if(!cols.length){ tlBox.innerHTML = prEmpty('Nenhum barbeiro escalado para este dia.'); return; }
   const min = x => { const [H,M] = x.split(':').map(Number); return H*60+M; };
   const horas = new Set();
   cols.forEach(c=>{
     c.wins.forEach(([i,f])=>baLinhasJanela(i,f).forEach(t=>horas.add(t)));
+    Object.keys(c.hold).forEach(t=>horas.add(t));
     c.lista.forEach(a=>horas.add(a.time));
   });
   const total = cols.reduce((s,c)=>s+c.n,0), valorTotal = cols.reduce((s,c)=>s+c.valor,0);
@@ -13379,6 +13475,7 @@ async function baBuildAgendaGeral(tlBox){
     cols.forEach(c=>{
       const a = c.byTime[t];
       if(a){ const p = baApptCardParts(a); g += `<div class="ag-c ${p.cls}">${p.card}</div>`; }
+      else if(c.hold[t]){ const mins = Math.max(1, Math.ceil((Date.parse(c.hold[t].expira)-Date.now())/60000)); g += `<div class="ag-c"><div class="ag-livre" style="color:var(--alerta)">Cliente reservando… (${mins} min)</div></div>`; }
       else {
         const tm = min(t), w = c.wins.find(([i,f])=>tm>=i && tm<f);
         if(w) g += `<div class="ag-c"><div class="ag-livre">${tm===w[0] ? 'Livre até '+baHm(w[1]) : 'Livre'}</div></div>`;
