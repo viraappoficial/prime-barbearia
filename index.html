@@ -13348,6 +13348,7 @@ function baJanelasLivres(h, appts){
   return out;
 }
 const baHm = t => String(Math.floor(t/60)).padStart(2,'0')+':'+String(t%60).padStart(2,'0');
+function baLinhasJanela(i, f){ const out = [baHm(i)]; for(let t=Math.ceil((i+1)/30)*30; t<f; t+=30) out.push(baHm(t)); return out; }
 async function baBuildAgendaGeral(tlBox){
   const dia = baAgendaDay, dow = new Date(dia+'T12:00:00').getDay();
   const { data, error } = await sb.from('appointments').select('*').eq('day', dia).neq('status','cancelado');
@@ -13358,14 +13359,15 @@ async function baBuildAgendaGeral(tlBox){
     const h = resolveBarberHours(b, dow), lista = appts.filter(a=>a.barberId===b.id), byTime = {};
     lista.forEach(a=>{ if(!byTime[a.time]) byTime[a.time] = a; });
     const ativos = lista.filter(a=>a.status!=='nao_compareceu');
-    const jan = {}; baJanelasLivres(h, lista).forEach(([i,f])=>{ jan[baHm(i)] = [i,f]; });
-    return { b, h, lista, byTime, jan, n:ativos.length, valor:valorDe(ativos) };
+    const wins = baJanelasLivres(h, lista);
+    const ocup = lista.filter(a=>a.time && a.status!=='cancelado' && a.status!=='nao_compareceu').map(a=>{ const t0 = Number(a.time.slice(0,2))*60+Number(a.time.slice(3,5)); return [t0, t0+(a.duration>0?Number(a.duration):SLOT_MIN)]; });
+    return { b, h, lista, byTime, wins, ocup, n:ativos.length, valor:valorDe(ativos) };
   });
   if(!cols.length){ tlBox.innerHTML = prEmpty('Nenhum barbeiro escalado para este dia.'); return; }
   const min = x => { const [H,M] = x.split(':').map(Number); return H*60+M; };
   const horas = new Set();
   cols.forEach(c=>{
-    Object.keys(c.jan).forEach(t=>horas.add(t));
+    c.wins.forEach(([i,f])=>baLinhasJanela(i,f).forEach(t=>horas.add(t)));
     c.lista.forEach(a=>horas.add(a.time));
   });
   const total = cols.reduce((s,c)=>s+c.n,0), valorTotal = cols.reduce((s,c)=>s+c.valor,0);
@@ -13377,8 +13379,12 @@ async function baBuildAgendaGeral(tlBox){
     cols.forEach(c=>{
       const a = c.byTime[t];
       if(a){ const p = baApptCardParts(a); g += `<div class="ag-c ${p.cls}">${p.card}</div>`; }
-      else if(c.jan[t]) g += `<div class="ag-c"><div class="ag-livre">Livre até ${baHm(c.jan[t][1])}</div></div>`;
-      else g += '<div class="ag-c ag-off"></div>';
+      else {
+        const tm = min(t), w = c.wins.find(([i,f])=>tm>=i && tm<f);
+        if(w) g += `<div class="ag-c"><div class="ag-livre">${tm===w[0] ? 'Livre até '+baHm(w[1]) : 'Livre'}</div></div>`;
+        else if(c.ocup.some(([i,f])=>tm>i && tm<f)) g += '<div class="ag-c"></div>';   // no meio de um atendimento
+        else g += '<div class="ag-c ag-off"></div>';
+      }
     });
   });
   g += '</div></div>';
@@ -13414,7 +13420,7 @@ async function baBuildAgendaTimes(){
   const statusLabel = {pendente:'Pendente', confirmado:'Confirmado', concluido:'Concluído', nao_compareceu:'Não compareceu'};
   const statusColor = {pendente:'#E5574B', confirmado:'var(--verde-neon)', concluido:'var(--prata-dim)', nao_compareceu:'#E5574B'};
   const allTimes = new Set(), jan = {};
-  baJanelasLivres(h, appts).forEach(([i,f])=>{ jan[baHm(i)] = f; allTimes.add(baHm(i)); });
+  baJanelasLivres(h, appts).forEach(([i,f])=>{ jan[baHm(i)] = f; baLinhasJanela(i,f).forEach(t=>allTimes.add(t)); });
   appts.forEach(a=>allTimes.add(a.time));
   const sortedTimes = [...allTimes].sort();
   let html = '<div class="ba-timeline">';
