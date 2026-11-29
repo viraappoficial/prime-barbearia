@@ -9466,6 +9466,7 @@ const BA_CRM_TOLERANCIA = 2, BA_CRM_NOVO_DIAS = 21, BA_CRM_PERDIDO_SEM_RITMO = 6
 const BA_CRM_MODELOS = {
   plano:   { rotulo:'Está demorando a voltar · lembrar do plano', texto:'Oi, {nome}! Faz um tempinho que você não passa por aqui. Você ainda tem {saldo} no {plano} até {vence}. Quer que eu reserve um horário essa semana? 💈' },
   voltar:  { rotulo:'Está demorando a voltar · convidar a voltar', texto:'Oi, {nome}! Sentimos sua falta aqui na Prime. Quer marcar um horário essa semana? 💈' },
+  vencido: { rotulo:'O plano venceu · convidar a renovar', texto:'Oi, {nome}! Seu {plano} venceu dia {vence}. Quer renovar e continuar com corte, barba e sobrancelha pelo plano? 💈' },
   acabando:{ rotulo:'O plano está acabando', texto:'Oi, {nome}! Seu {plano} acaba dia {vence} e ainda sobram {saldo}. Vamos marcar para aproveitar? 💈' },
   oferecer:{ rotulo:'Oferecer o plano', texto:'Oi, {nome}! Já pensou em ter um plano mensal com corte, barba e sobrancelha aqui na Prime? Posso te explicar como funciona. 💈' },
 };
@@ -9518,13 +9519,14 @@ function baCrmFiltro(c, f, hoje){
   if(f==='passou') return t==='passou' || t==='novo_sumiu';
   if(f==='muito') return t==='muito';
   if(f==='semana') return t==='emdia' && c.sit.esperado && baCrmDias(hoje, c.sit.esperado)<=7;
-  if(f==='plano') return !!c.plano;
-  if(f==='acabando') return !!c.plano && baCrmDias(hoje, c.plano.fim)<=7;
+  if(f==='plano') return !!c.plano && !c.plano.vencido;
+  if(f==='acabando') return !!c.plano && !c.plano.vencido && baCrmDias(hoje, c.plano.fim)<=7;
+  if(f==='vencidos') return !!c.plano && !!c.plano.vencido;
   if(f==='novos') return !!c.primeira && baCrmDias(c.primeira, hoje)<=30;
   if(f==='uma') return c.datas.length===1;
   return true;
 }
-const BA_CRM_FILTROS = [['passou','Passaram do dia'],['muito','Muito tempo sem vir'],['semana','Vão voltar esta semana'],['plano','Com plano'],['acabando','Plano acabando'],['novos','Clientes novos'],['uma','Vieram uma vez só'],['todos','Todos']];
+const BA_CRM_FILTROS = [['passou','Passaram do dia'],['muito','Muito tempo sem vir'],['semana','Vão voltar esta semana'],['plano','Com plano'],['acabando','Planos a vencer'],['vencidos','Plano vencido'],['novos','Clientes novos'],['uma','Vieram uma vez só'],['todos','Todos']];
 let baCrmDados = [], baCrmFiltroAtual = 'passou', baCrmSel = null, baCrmContatos = {}, baCrmBarbeiros = {};
 function baCrmSaldoTxt(saldo){
   const nomes = { corte:['corte','cortes'], barba:['barba','barbas'], sobrancelha:['sobrancelha','sobrancelhas'] };
@@ -9538,6 +9540,7 @@ function baCrmTexto(modelo, c){
     .split('{vence}').join(p ? p.fim.split('-').reverse().slice(0,2).join('/') : '');
 }
 function baCrmModeloPadrao(c, hoje){
+  if(c.plano && c.plano.vencido) return 'vencido';
   if(c.plano && baCrmDias(hoje, c.plano.fim)<=7) return 'acabando';
   return c.plano ? 'plano' : 'voltar';
 }
@@ -9581,10 +9584,10 @@ async function baRenderCrm(){
   const qtd = {}; (itens.data||[]).forEach(i=>{ (qtd[i.plano_id] = qtd[i.plano_id]||{})[i.item] = i.qtd; });
   const usado = {}; (uso.data||[]).forEach(u=>{ const m = usado[u.assinatura_id] = usado[u.assinatura_id]||{}; m[u.item] = (m[u.item]||0)+1; });
   const planos = {};
-  (ass.data||[]).filter(a=>a.fim>=hoje).forEach(a=>{
+  (ass.data||[]).slice().sort((x,y)=>String(x.fim).localeCompare(String(y.fim))).forEach(a=>{   // inclui os vencidos e não renovados; o de validade mais longa vale
     const f = baCrmFone(a.client_phone); if(!f) return;
     const saldo = {}; Object.entries(qtd[a.plano_id]||{}).forEach(([k,n])=>{ saldo[k] = n-((usado[a.id]||{})[k]||0); });
-    planos[f] = { nome:a.plano_nome, fim:a.fim, saldo, total:qtd[a.plano_id]||{}, pago:!!a.pago_em };
+    planos[f] = { nome:a.plano_nome, fim:a.fim, saldo, total:qtd[a.plano_id]||{}, pago:!!a.pago_em, vencido:a.fim<hoje };
   });
   baCrmContatosTodos = contatos.data||[];
   baCrmContatos = {}; baCrmContatosTodos.forEach(c=>{ if(!baCrmContatos[c.phone]) baCrmContatos[c.phone] = c; });
@@ -9645,6 +9648,7 @@ function baCrmClasse(c, hoje){
   const t = c.sit && c.sit.tipo;
   if(t==='muito') return 'lost';
   if(t==='passou' || t==='novo_sumiu') return 'risk';
+  if(c.plano && c.plano.vencido) return 'risk';
   if(c.plano) return 'plan';
   if(c.primeira && baCrmDias(c.primeira, hoje)<=30) return 'new';
   return '';
@@ -9652,6 +9656,7 @@ function baCrmClasse(c, hoje){
 function baCrmTagUma(c, hoje){
   const a = baCrmAdiados[c.chave];
   if(a && a.ate<=hoje && baCrmDias(a.ate, hoje)<=7) return '<span class="ba-crm-tag new">Voltou do adiamento</span>';
+  if(c.plano && c.plano.vencido) return `<span class="ba-crm-tag risk">${primeEsc(c.plano.nome)} vencido</span>`;
   if(c.plano) return `<span class="ba-crm-tag plan">${primeEsc(c.plano.nome)}</span>`;
   const t = c.sit && c.sit.tipo;
   if(t==='muito') return '<span class="ba-crm-tag lost">Muito tempo sem vir</span>';
@@ -9728,7 +9733,7 @@ function baCrmProgramarDesenhar(){
   const horarios = baCrmPlanejar(n, baCrmProg.porDia, usado); baCrmProg.horarios = horarios;
   const dias = new Set(horarios.map(baCrmDiaSP)).size;
   const recentes = sel.filter(c=>{ const ct = baCrmContatos[c.fone]; return ct && baCrmDias(String(ct.created_at).slice(0,10), hoje)<7; }).length;
-  const m0 = baCrmProg.modelo, semPlano = m0!=='auto' && (m0==='plano' || m0==='acabando') && sel.some(c=>!c.plano);
+  const m0 = baCrmProg.modelo, semPlano = m0!=='auto' && (m0==='plano' || m0==='acabando' || m0==='vencido') && sel.some(c=>!c.plano);
   const exemplo = sel.slice(0,2).map(c=>{ const m = m0==='auto' ? baCrmModeloPadrao(c,hoje) : m0; return `<div class="ba-crm-bolha"><b style="color:var(--dourado-claro)">${primeEsc(c.nome)}</b><br>${primeEsc(baCrmTexto(m,c))}</div>`; }).join('');
   document.getElementById('ba-crm-ficha').innerHTML = `<div class="ba-card" style="margin:0">
     <div style="font-family:var(--font-display);font-size:1.05rem">Programar envio</div>
@@ -9771,7 +9776,7 @@ function baCrmAbrir(chave){
   const hoje = primeLocalDate(), s = c.sit, modelo = baCrmModeloPadrao(c, hoje), k = chave.replace(/'/g,"\\'");
   const ritmo = s && s.ritmo ? `<div class="ba-crm-sec">Ritmo</div>
     <div style="font-size:.82rem;line-height:1.6">Costuma vir a cada <b>${s.ritmo.dias} dias</b> (últimos intervalos: ${s.ritmo.intervalos.join(' · ')})<br>Devia ter voltado em <b>${s.esperado.split('-').reverse().join('/')}</b></div>` : '';
-  const plano = c.plano ? `<div class="ba-crm-sec">${primeEsc(c.plano.nome)} · até ${c.plano.fim.split('-').reverse().join('/')}</div>
+  const plano = c.plano ? `<div class="ba-crm-sec">${primeEsc(c.plano.nome)} · ${c.plano.vencido?'venceu em':'até'} ${c.plano.fim.split('-').reverse().join('/')}</div>
     <div style="font-size:.82rem;line-height:1.6">${Object.entries(c.plano.total).map(([k2,n])=>`${k2==='corte'?'Cortes':k2==='barba'?'Barbas':'Sobrancelhas'}: sobram <b>${c.plano.saldo[k2]}</b> de ${n}`).join(' · ')}<br><span style="color:${c.plano.pago?'var(--verde-neon)':'var(--alerta)'}">${c.plano.pago?'Plano pago':'Plano ainda não pago'}</span></div>` : '';
   const hist = c.ultimas.length ? c.ultimas.map(v=>`<div class="ba-crm-vis"><span>${primeEsc(v.service)}${baCrmBarbeiros[v.barberId]?' · '+primeEsc(baCrmBarbeiros[v.barberId]):''}</span><span style="color:var(--prata-dim);white-space:nowrap">${baCrmDD(v.date)} · ${v.type==='uso_plano'?'pelo plano':baFormatMoney(Number(v.value||0))}</span></div>`).join('') : '<p style="color:var(--prata-dim);font-size:.8rem">Sem visitas ainda.</p>';
   const ct = baCrmContatos[c.fone];
@@ -9783,7 +9788,7 @@ function baCrmAbrir(chave){
     ${ritmo}${plano}
     <div class="ba-crm-sec">Últimas visitas</div>${hist}
     <div class="ba-crm-sec">Mandar mensagem</div>
-    <select id="ba-crm-modelo" class="add-input" style="width:100%;margin-bottom:.4rem" onchange="baCrmTrocarModelo('${k}')">${Object.entries(BA_CRM_MODELOS).filter(([m])=>c.plano || m!=='plano' && m!=='acabando').map(([m,mod])=>`<option value="${m}"${m===modelo?' selected':''}>${mod.rotulo}</option>`).join('')}</select>
+    <select id="ba-crm-modelo" class="add-input" style="width:100%;margin-bottom:.4rem" onchange="baCrmTrocarModelo('${k}')">${Object.entries(BA_CRM_MODELOS).filter(([m])=>c.plano || m!=='plano' && m!=='acabando' && m!=='vencido').map(([m,mod])=>`<option value="${m}"${m===modelo?' selected':''}>${mod.rotulo}</option>`).join('')}</select>
     <textarea id="ba-crm-texto" class="add-input" rows="4" style="width:100%">${primeEsc(baCrmTexto(modelo,c))}</textarea>
     ${c.fone?`<button class="ba-btn" id="ba-crm-enviar" style="margin-top:.5rem" onclick="baCrmWhatsapp('${k}')">Enviar pelo WhatsApp da Prime</button>`:'<p class="ba-err" style="display:block">Sem telefone: não dá para chamar.</p>'}
     <p id="ba-crm-aviso" style="font-size:.78rem;margin-top:.4rem"></p>
