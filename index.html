@@ -4349,6 +4349,11 @@ addEventListener('resize', caApplyMode, {passive:true});
 #barberApp .pdv-res button:last-child{border-bottom:0}
 #barberApp .pdv-res button span{color:var(--prata-dim);font-size:.76rem;text-align:right}
 #barberApp .pdv-res .novo{color:var(--dourado-claro)}
+#barberApp .pdv-res button>div{display:flex;flex-direction:column;align-items:flex-end;gap:.15rem}
+#barberApp .pdv-res .pl{display:inline-block;padding:.05rem .45rem;border-radius:99px;border:1px solid var(--hair);font-size:.68rem;letter-spacing:.02em;white-space:nowrap}
+#barberApp .pdv-res .pl.com{color:var(--verde-neon);border-color:var(--verde-neon)}
+#barberApp .pdv-res .pl.venc{color:var(--alerta);border-color:var(--alerta)}
+#barberApp .pdv-res .pl.sem{color:var(--prata-dim)}
 #barberApp .pdv-hint{color:var(--prata-dim);font-size:.8rem;margin-top:.5rem}
 #barberApp .pdv-cli{display:flex;justify-content:space-between;align-items:center;gap:.6rem;border:1px solid var(--dourado);border-radius:8px;padding:.7rem .9rem;background:rgba(198,167,94,.08)}
 #barberApp .pdv-cli b{font-weight:400;font-size:1.05rem;display:block}
@@ -14327,6 +14332,12 @@ async function baPdvSearch(){
       });
     }
   }catch(e){ console.error('baPdvSearch', e); }
+  try{   // marca quem tem plano (vigente ou vencido) pelo telefone
+    const { data: ass } = await sb.from('assinaturas').select('client_phone,plano_nome,fim').eq('status','ativa');
+    const hoje = primeLocalDate(), k9 = t => String(t||'').replace(/\D/g,'').slice(-9);
+    const porFone = {}; (ass||[]).forEach(a=>{ const k = k9(a.client_phone); if(k && (!porFone[k] || a.fim>porFone[k].fim)) porFone[k] = a; });
+    res.forEach(r=>{ const a = porFone[k9(r.phone)]; r.plano = a ? { nome:String(a.plano_nome||'Plano').replace(/^Plano\s+/i,''), fim:a.fim, vigente:a.fim>=hoje } : null; });
+  }catch(e){ console.error('baPdvSearch planos', e); }
   if(tok!==baPdvTok) return;       // chegou uma busca mais nova
   baPdv.results = res;
   baPdvRenderResults();
@@ -14336,8 +14347,9 @@ function baPdvRenderResults(){
   const q = baPdv.q.trim();
   if(q.length<2){ box.innerHTML = '<div class="pdv-hint">Comece a digitar. Se não achar, cadastra na hora.</div>'; return; }
   const tagOf = r => r.src==='conta' ? '' : r.src==='balcao' ? ' · sem conta' : ' · WhatsApp';
+  const planoTag = r => !r.plano ? '<span class="pl sem">Sem plano</span>' : r.plano.vigente ? `<span class="pl com">Plano ${primeEsc(r.plano.nome)} · até ${r.plano.fim.slice(8)}/${r.plano.fim.slice(5,7)}</span>` : `<span class="pl venc">Plano ${primeEsc(r.plano.nome)} vencido</span>`;
   box.innerHTML = '<div class="pdv-res">' + baPdv.results.map((r,i)=>
-    `<button type="button" onclick="baPdvPick(${i})">${primeEsc(r.name||baPdvFmtPhone(r.phone))}<span>${primeEsc(baPdvFmtPhone(r.phone))}${tagOf(r)}</span></button>`).join('')
+    `<button type="button" onclick="baPdvPick(${i})">${primeEsc(r.name||baPdvFmtPhone(r.phone))}<div><span>${primeEsc(baPdvFmtPhone(r.phone))}${tagOf(r)}</span>${planoTag(r)}</div></button>`).join('')
     + `<button type="button" class="novo" onclick="baPdvNewForm()">+ Cadastrar “${primeEsc(q)}” como novo cliente<span></span></button></div>`;
 }
 function baPdvPick(i){
