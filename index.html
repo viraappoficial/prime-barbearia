@@ -5859,6 +5859,27 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
             <button class="ba-btn" style="width:auto;max-width:none;padding:.5rem .9rem;margin-top:.5rem;font-size:.68rem" onclick="baAddExpense()">Adicionar</button>
             <p class="ba-err" id="ba-despesa-err" style="display:none;margin-top:.5rem"></p>
 
+            <div class="ba-slabel">Contas fixas <span style="font-size:.68rem;color:var(--prata-dim);letter-spacing:0;text-transform:none">· nascem sozinhas todo mês</span></div>
+            <div id="ba-fixas-list"></div>
+            <div id="ba-fixa-form" style="display:none;margin-top:.5rem;padding:.7rem;border:1px solid var(--hair);border-radius:8px">
+              <div style="display:flex;gap:.4rem;flex-wrap:wrap">
+                <input type="text" id="ba-fixa-nome" class="add-input" placeholder="Nome (ex: Aluguel)" style="flex:2;min-width:130px">
+                <input type="text" inputmode="decimal" id="ba-fixa-valor" class="add-input" placeholder="R$ valor" style="flex:1;min-width:80px">
+                <select id="ba-fixa-cat" class="add-input" style="flex:1;min-width:150px"></select>
+              </div>
+              <div style="display:flex;gap:.4rem;flex-wrap:wrap;margin-top:.4rem">
+                <select id="ba-fixa-tipo" class="add-input" style="flex:1;min-width:170px"><option value="fixa">Fixa (valor não muda)</option><option value="variavel">Variável (muda todo mês)</option></select>
+                <input type="text" inputmode="numeric" id="ba-fixa-dia" class="add-input" placeholder="Dia do vencimento" style="flex:1;min-width:120px">
+                <input type="text" inputmode="numeric" id="ba-fixa-parcelas" class="add-input" placeholder="Nº de meses (vazio = sempre)" style="flex:1;min-width:150px">
+              </div>
+              <div style="display:flex;gap:.5rem;margin-top:.5rem">
+                <button class="ba-btn" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.68rem" onclick="baFixaSalvar()">Salvar</button>
+                <button class="ba-btn ghost" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.68rem" onclick="baFixaForm(false)">Cancelar</button>
+              </div>
+              <p class="ba-err" id="ba-fixa-err" style="display:none;margin-top:.5rem"></p>
+            </div>
+            <button class="ba-btn" id="ba-fixa-novo" style="width:auto;max-width:none;padding:.45rem .9rem;margin-top:.5rem;font-size:.68rem" onclick="baFixaForm(true)">Nova conta fixa</button>
+
             <div class="ba-slabel">Contas a Pagar</div>
             <div style="display:flex;gap:.4rem;margin-bottom:.5rem;flex-wrap:wrap">
               <select id="ba-cap-fornecedor" class="add-input" style="flex:1;min-width:140px" onchange="baRenderContasPagar()"><option value="">Todos os fornecedores</option></select>
@@ -8123,7 +8144,69 @@ async function baRemoveExpense(id){
 
 // ══ Contas a Pagar (listagem, filtros e baixa) ══
 let baCapFilter = 'mes';
-let baMarkingPagoId = null;
+let baMarkingPagoId = null, baEditingExpId = null, baFixas = [], baFixaEditId = null, baFixasGerou = false;
+async function baRenderFixas(){
+  const el = document.getElementById('ba-fixas-list'); if(!el) return;
+  if(!baFixasGerou){ baFixasGerou = true; const { error:ge } = await sb.rpc('gerar_despesas_fixas', { p_mes: primeLocalDate() }); if(ge) console.error('gerar_despesas_fixas', ge); }
+  const { data, error } = await sb.from('despesas_fixas').select('*').order('id');
+  if(error){ console.error('baRenderFixas', error); el.innerHTML = '<p style="color:var(--prata-dim);font-size:.8rem">Não foi possível carregar as contas fixas.</p>'; return; }
+  baFixas = data||[];
+  el.innerHTML = baFixas.length ? baFixas.map(f=>`<div class="cap-row"${f.ativo?'':' style="opacity:.55"'}>
+      <div class="cap-row-head"><span class="cap-row-name">${primeEsc(f.nome)}</span><span class="cap-badge ${f.tipo==='fixa'?'cap-badge--pago':'cap-badge--pendente'}">${f.tipo==='fixa'?'Fixa':'Variável'}</span></div>
+      <div class="cap-row-tags">${primeEsc(baCategoryLabel(f.category))} · todo dia ${f.dia_vencimento}${f.parcelas_restantes!=null?` · faltam ${f.parcelas_restantes} mes${f.parcelas_restantes===1?'':'es'}`:''}${f.ativo?'':' · pausada'}</div>
+      <div class="cap-row-foot"><span class="cap-row-value">${baFormatMoney(f.valor)}${f.tipo==='variavel'?' <small style="color:var(--prata-dim)">(base)</small>':''}</span>
+        <span class="cap-row-actions"><span class="cap-action" onclick="baFixaForm(true,${f.id})">editar</span><span class="cap-action" onclick="baFixaAtivar(${f.id},${!f.ativo})">${f.ativo?'pausar':'reativar'}</span></span></div>
+    </div>`).join('') : '<p style="color:var(--prata-dim);font-size:.8rem">Nenhuma conta fixa cadastrada.</p>';
+}
+function baFixaForm(abrir, id){
+  const form = document.getElementById('ba-fixa-form'); if(!form) return;
+  form.style.display = abrir ? 'block' : 'none';
+  document.getElementById('ba-fixa-novo').style.display = abrir ? 'none' : '';
+  document.getElementById('ba-fixa-err').style.display = 'none';
+  baFixaEditId = id||null;
+  if(!abrir) return;
+  const sel = document.getElementById('ba-fixa-cat');
+  sel.innerHTML = baChartOfAccountsCache.filter(c=>!c.is_taxa_maquininha).map(c=>`<option value="${c.slug}">${primeEsc(c.name)}</option>`).join('');
+  const f = id ? baFixas.find(x=>x.id===id) : null;
+  document.getElementById('ba-fixa-nome').value = f ? f.nome : '';
+  document.getElementById('ba-fixa-valor').value = f ? String(f.valor).replace('.',',') : '';
+  document.getElementById('ba-fixa-tipo').value = f ? f.tipo : 'fixa';
+  document.getElementById('ba-fixa-dia').value = f ? f.dia_vencimento : '';
+  document.getElementById('ba-fixa-parcelas').value = f && f.parcelas_restantes!=null ? f.parcelas_restantes : '';
+  if(f) sel.value = f.category;
+}
+async function baFixaSalvar(){
+  const err = document.getElementById('ba-fixa-err'), fail = m=>{ err.textContent = m; err.style.display = 'block'; };
+  err.style.display = 'none';
+  const nome = document.getElementById('ba-fixa-nome').value.trim(), valor = parseFloat(document.getElementById('ba-fixa-valor').value.replace(',','.'));
+  const dia = parseInt(document.getElementById('ba-fixa-dia').value,10), pr = document.getElementById('ba-fixa-parcelas').value.trim();
+  const parcelas = pr==='' ? null : parseInt(pr,10);
+  if(!nome) return fail('Digite o nome da conta.');
+  if(!(valor>0)) return fail('Digite um valor válido.');
+  if(!(dia>=1 && dia<=31)) return fail('O dia do vencimento vai de 1 a 31.');
+  if(parcelas!==null && !(parcelas>=1)) return fail('Número de meses inválido (ou deixe vazio para sempre).');
+  const row = { nome, valor, category: document.getElementById('ba-fixa-cat').value||'outros', tipo: document.getElementById('ba-fixa-tipo').value, dia_vencimento: dia, parcelas_restantes: parcelas };
+  const { error } = baFixaEditId ? await sb.from('despesas_fixas').update(row).eq('id', baFixaEditId) : await sb.from('despesas_fixas').insert(row);
+  if(error){ console.error('baFixaSalvar', error); return fail('Não foi possível salvar. Tente de novo.'); }
+  baFixaForm(false);
+  baFixasGerou = false;   // gera o mês corrente com a conta nova
+  baRenderContasPagar();
+}
+async function baFixaAtivar(id, ativo){
+  const { error } = await sb.from('despesas_fixas').update({ ativo }).eq('id', id);
+  if(error) console.error('baFixaAtivar', error);
+  baFixasGerou = false; baRenderContasPagar();
+}
+function baEditExpStart(id){ baEditingExpId = id; baMarkingPagoId = null; baRenderContasPagar(); }
+function baEditExpCancel(){ baEditingExpId = null; baRenderContasPagar(); }
+async function baEditExpSave(id){
+  const v = parseFloat((document.getElementById(`ba-cap-edit-valor-${id}`).value||'').replace(',','.'));
+  const due = document.getElementById(`ba-cap-edit-venc-${id}`).value;
+  if(!(v>0) || !due){ alert('Informe um valor válido e o vencimento.'); return; }
+  const { error } = await sb.from('expenses').update({ value:v, due_date:due, valor_estimado:false }).eq('id', id);
+  if(error){ console.error('baEditExpSave', error); alert('Não foi possível salvar. Tente de novo.'); return; }
+  baEditingExpId = null; baRenderContasPagar(); baRenderLucro();
+}
 function baSetCapFilter(f){
   baCapFilter = f;
   document.querySelectorAll('#ba-cap-filtros .ba-vf').forEach(b=>b.classList.toggle('active', b.dataset.cf===f));
@@ -8173,6 +8256,7 @@ async function baRenderContasPagar(){
   const listEl = document.getElementById('ba-cap-list');
   if(!listEl) return;
   await baPopulateDespesaFormSelects();
+  await baRenderFixas();
   const fornecedores = await baFetchFornecedores();
   baPopulateCapFiltroSelects(fornecedores);
   const rows = await baFetchContasPagar();
@@ -8183,7 +8267,21 @@ async function baRenderContasPagar(){
   listEl.innerHTML = rows.length ? rows.map(e=>{
     const parcelaTag = e.payment_type==='parcelado' ? ` · parcela ${e.installment_number}/${e.installment_total}` : '';
     const fornecedorTag = e.barbers?.name ? ` · ${e.barbers.name}` : (e.suppliers?.name ? ` · ${e.suppliers.name}` : '');
-    const tags = `${baCategoryLabel(e.category)}${fornecedorTag}${parcelaTag}`;
+    const tags = `${baCategoryLabel(e.category)}${fornecedorTag}${parcelaTag}${e.fixa_id?' · conta fixa':''}`;
+    if(e.id===baEditingExpId){
+      return `<div class="cap-row cap-row-editing">
+        <div class="cap-row-head"><span class="cap-row-name">${e.name}</span></div>
+        <div class="cap-row-tags">${tags}</div>
+        <div style="display:flex;gap:.4rem;flex-wrap:wrap;align-items:center;margin-top:.3rem">
+          <label style="font-size:.72rem;color:var(--prata-dim)">Valor real (R$)<input type="text" inputmode="decimal" id="ba-cap-edit-valor-${e.id}" class="add-input" style="margin-top:.2rem" value="${String(e.value).replace('.',',')}"></label>
+          <label style="font-size:.72rem;color:var(--prata-dim)">Vencimento<input type="date" id="ba-cap-edit-venc-${e.id}" class="add-input" style="margin-top:.2rem" value="${e.due_date||e.date}"></label>
+        </div>
+        <div style="display:flex;gap:.5rem;margin-top:.4rem">
+          <button class="ba-btn" style="width:auto;max-width:none;padding:.4rem .8rem;margin:0;font-size:.68rem" onclick="baEditExpSave(${e.id})">Salvar</button>
+          <button class="ba-btn ghost" style="width:auto;max-width:none;padding:.4rem .8rem;margin:0;font-size:.68rem" onclick="baEditExpCancel()">Cancelar</button>
+        </div>
+      </div>`;
+    }
     if(e.id===baMarkingPagoId){
       return `<div class="cap-row cap-row-editing">
         <div class="cap-row-head"><span class="cap-row-name">${e.name}</span></div>
@@ -8202,7 +8300,7 @@ async function baRenderContasPagar(){
         </div>
       </div>`;
     }
-    const badge = e.status==='pago' ? '<span class="cap-badge cap-badge--pago">Pago</span>' : '<span class="cap-badge cap-badge--pendente">Pendente</span>';
+    const badge = (e.status==='pago' ? '<span class="cap-badge cap-badge--pago">Pago</span>' : '<span class="cap-badge cap-badge--pendente">Pendente</span>') + (e.valor_estimado && e.status!=='pago' ? ' <span class="cap-badge cap-badge--pendente" title="Valor previsto: informe o real quando a conta chegar">Estimado</span>' : '');
     const datesLine = e.due_date && e.due_date!==e.date
       ? `Lançado ${baFormatDate(e.date)} · vence ${baFormatDate(e.due_date)}`
       : `Lançado ${baFormatDate(e.date)}`;
@@ -8211,7 +8309,7 @@ async function baRenderContasPagar(){
       : '';
     const actionLink = e.status==='pago'
       ? `<span class="cap-action" onclick="baUndoMarkPago(${e.id})">desfazer baixa</span>`
-      : `<span class="cap-action" onclick="baStartMarkPago(${e.id})">marcar como pago</span>`;
+      : `<span class="cap-action" onclick="baEditExpStart(${e.id})">${e.valor_estimado?'informar valor real':'editar'}</span><span class="cap-action" onclick="baStartMarkPago(${e.id})">marcar como pago</span>`;
     return `<div class="cap-row">
       <div class="cap-row-head"><span class="cap-row-name">${e.name}</span>${badge}</div>
       <div class="cap-row-tags">${tags}</div>
