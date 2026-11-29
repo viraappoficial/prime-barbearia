@@ -14302,7 +14302,13 @@ async function baPdvSearch(){
     if(error) throw error;
     res = (data||[]).map(c=>({id:c.id, name:c.name, phone:c.phone, email:c.email, instagram:c.instagram, src:'conta'}));
     // clientes de balcão (sem conta) já na carteira do barbeiro escolhido
-    const mine = await baFetchMyCrmClients(baPdv.barberId);
+    let mine;
+    if(baCurrentRole==='admin' || baCurrentRole==='vendas'){   // admin e recepção enxergam a carteira de todos os barbeiros
+      const cOrs = [`name.ilike.%${safe}%`]; if(digits.length>=4) cOrs.push(`phone.ilike.%${digits}%`);
+      const { data: all, error: ce } = await sb.from('crm_clients').select('*').or(cOrs.join(',')).limit(10);
+      if(ce) console.error('baPdvSearch crm_clients', ce);
+      mine = (all||[]).map(baCrmFromRow);
+    } else mine = await baFetchMyCrmClients(baPdv.barberId);
     const ql = q.toLowerCase();
     mine.filter(c=>!c.clientId && (c.name.toLowerCase().includes(ql) || (digits.length>=4 && String(c.phone||'').replace(/\D/g,'').includes(digits))))
       .forEach(c=>res.push({id:null, crmId:c.id, name:c.name, phone:c.phone, email:c.email, instagram:c.instagram, src:'balcao'}));
