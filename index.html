@@ -2479,6 +2479,14 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
 </div>
 
 <!-- MODAL: confirmação de admin p/ barbeiro cancelar horário -->
+<div class="modal-backdrop" id="baNovModal" role="dialog" aria-modal="true" aria-labelledby="baNovTitulo" style="z-index:1250" onclick="if(event.target===this)baNovFechar()">
+  <div class="modal nov-modal">
+    <button class="close" aria-label="Fechar" onclick="baNovFechar()">✕</button>
+    <div class="nov-head"><div class="nov-eyebrow" id="baNovEyebrow"></div><h3 id="baNovTitulo"></h3><p class="nov-lead" id="baNovResumo"></p></div>
+    <div class="nov-body" id="baNovCorpo"></div>
+    <div class="nov-foot"><div class="nov-pips" id="baNovPips"></div><div class="nov-acts"><button class="btn btn-ghost" id="baNovDepois" onclick="baNovFechar()">Ver depois</button><button class="btn btn-primary" id="baNovOk" onclick="baNovEntendi()">Entendi</button></div></div>
+  </div>
+</div>
 <div class="modal-backdrop" id="baChamarModal" role="dialog" aria-modal="true" style="z-index:1200" onclick="if(event.target===this)baChamarFechar()">
   <div class="modal" style="max-width:420px">
     <button class="close" aria-label="Fechar" onclick="baChamarFechar()">✕</button>
@@ -4612,6 +4620,30 @@ addEventListener('resize', caApplyMode, {passive:true});
 #barberApp .hj-at div{min-width:0;font-size:.85rem}
 #barberApp .hj-at small{display:block;color:var(--prata-dim);font-size:.74rem}
 #barberApp .hj-ok{color:var(--verde-neon);font-size:.85rem}
+#baNovModal .nov-modal{max-width:560px;padding:0;display:flex;flex-direction:column;overflow:hidden;border-color:var(--dourado-dim)}
+#baNovModal .nov-head{padding:1.4rem 1.5rem .9rem;border-bottom:1px solid var(--hair)}
+#baNovModal .nov-eyebrow{font-size:.6rem;letter-spacing:.24em;text-transform:uppercase;color:var(--dourado)}
+#baNovModal .nov-head h3{margin:.25rem 2rem .15rem 0;font-size:1.25rem;letter-spacing:.04em}
+#baNovModal .nov-lead{margin:0;color:var(--prata-dim);font-size:.86rem}
+#baNovModal .nov-body{overflow:auto;padding:.3rem 1.5rem .5rem;flex:1;min-height:0}
+#baNovModal .nov-sec{padding:.9rem 0 .3rem}
+#baNovModal .nov-sec+.nov-sec{border-top:1px solid var(--hair)}
+#baNovModal .nov-tag{display:inline-block;font-size:.58rem;letter-spacing:.16em;text-transform:uppercase;padding:.1rem .55rem;border-radius:99px;border:1px solid currentColor;margin-bottom:.5rem}
+#baNovModal .nov-t-novo{color:var(--verde-neon)} #baNovModal .nov-t-melhor{color:var(--dourado)} #baNovModal .nov-t-corr{color:var(--prata-dim)} #baNovModal .nov-t-breve{color:var(--violeta)}
+#baNovModal .nov-it{display:flex;gap:.7rem;justify-content:space-between;align-items:baseline;padding:.45rem 0}
+#baNovModal .nov-it div{min-width:0}
+#baNovModal .nov-it b{display:block;font-weight:500;font-size:.92rem}
+#baNovModal .nov-it p{margin:.1rem 0 0;color:var(--prata-dim);font-size:.8rem;line-height:1.45}
+#baNovModal .nov-who{flex-shrink:0;font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;color:var(--prata-dim);border:1px solid var(--hair);border-radius:4px;padding:.05rem .4rem}
+#baNovModal .nov-foot{display:flex;flex-wrap:wrap;gap:.6rem 1rem;align-items:center;justify-content:space-between;padding:.9rem 1.5rem 1.1rem;border-top:1px solid var(--hair)}
+#baNovModal .nov-pips{display:flex;align-items:center;gap:.4rem;color:var(--prata-dim);font-size:.74rem}
+#baNovModal .nov-pips i{width:8px;height:8px;border-radius:99px;border:1px solid var(--dourado-dim)}
+#baNovModal .nov-pips i.on{background:var(--dourado);border-color:var(--dourado)}
+#baNovModal .nov-acts{display:flex;gap:.5rem;flex-wrap:wrap}
+@media(max-width:560px){#baNovModal{align-items:flex-end;padding:0}#baNovModal .nov-modal{max-width:100%;border-radius:14px 14px 0 0;max-height:90svh}#baNovModal .nov-foot{flex-direction:column;align-items:stretch}#baNovModal .nov-acts .btn{flex:1}}
+#barberApp .nov-row{all:unset;cursor:pointer;display:flex;justify-content:space-between;gap:.6rem;align-items:baseline;width:100%;box-sizing:border-box;padding:.6rem 0;border-top:1px solid var(--hair);font-size:.88rem}
+#barberApp .nov-row:first-child{border-top:0} #barberApp .nov-row small{color:var(--prata-dim);white-space:nowrap}
+#barberApp .nov-row:focus-visible{outline:2px solid var(--dourado-claro);outline-offset:2px}
 /* ── Atendimento: puxar atendimento da agenda ── */
 #barberApp.desktop .ba-body.pdv>#pdv-agenda{width:100%;margin-left:0;margin-right:0}
 #barberApp .pdv-agl{display:flex;gap:.5rem;overflow-x:auto;padding-bottom:.2rem}
@@ -5672,6 +5704,7 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
     <div class="screen" id="ba-screen-perfil">
       <div class="ba-head"><div><div class="hi">Sua conta</div><div class="name">Perfil</div></div></div>
       <div class="ba-body">
+        <div class="ba-card" id="ba-nov-card" style="display:none"><div class="ba-slabel" style="margin-top:0">Novidades do Prime Staff</div><div id="ba-nov-hist"></div></div>
         <div class="ba-card">
           <div style="font-family:var(--font-display);font-size:1.2rem;margin-bottom:.3rem" id="ba-perfil-nome">—</div>
           <div style="color:var(--prata-dim);font-size:.85rem;margin-bottom:1.2rem" id="ba-perfil-funcao">—</div>
@@ -5705,6 +5738,7 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
           <button class="ba-btn ghost" data-sub="cupons" onclick="baGestaoTab('cupons')" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.72rem">Cupons</button>
           <button class="ba-btn ghost" data-sub="instagram" onclick="baGestaoTab('instagram')" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.72rem">Instagram</button>
           <button class="ba-btn ghost" data-sub="financeiro" onclick="baGestaoTab('financeiro')" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.72rem">Financeiro</button>
+          <button class="ba-btn ghost" data-sub="novidades" onclick="baGestaoTab('novidades')" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.72rem">Novidades</button>
           <button class="ba-btn ghost" data-sub="crm" onclick="baGestaoTab('crm')" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.72rem">CRM</button>
           <button class="ba-btn ghost" data-sub="ia" onclick="baGestaoTab('ia')" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.72rem">IA</button>
         </div>
@@ -5827,6 +5861,26 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
           <p class="ba-err" id="ba-instagram-err" style="display:none;margin-top:.5rem"></p>
         </div>
 
+        <div class="ba-card" id="ba-novidades-config" style="display:none">
+          <div class="ba-slabel" style="margin-top:0">Novidades do Prime Staff</div>
+          <p style="color:var(--prata-dim);font-size:.8rem;margin-bottom:.9rem">A janela "o que mudou" aparece até 3 vezes para cada pessoa, a partir do próximo login, e só a novidade publicada mais recente conta. Cada item vale para os perfis que você marcar.</p>
+          <div id="ba-nov-admin-lista"></div>
+          <button class="ba-btn" style="width:auto;max-width:none;padding:.45rem .9rem;margin-top:.6rem;font-size:.68rem" onclick="baNovForm()">Nova novidade</button>
+          <div id="ba-nov-form" style="display:none;margin-top:.8rem;padding:.8rem;border:1px solid var(--hair);border-radius:8px">
+            <div style="display:flex;gap:.4rem;flex-wrap:wrap"><input type="date" id="ba-nov-data" class="add-input" style="flex:1;min-width:140px"><input type="text" id="ba-nov-titulo-in" class="add-input" maxlength="120" placeholder="Título" style="flex:3;min-width:200px"></div>
+            <input type="text" id="ba-nov-resumo-in" class="add-input" maxlength="300" placeholder="Frase de abertura (opcional)" style="margin-top:.4rem;width:100%">
+            <div class="ba-slabel">Itens</div>
+            <div id="ba-nov-itens"></div>
+            <button class="ba-btn ghost" style="width:auto;max-width:none;padding:.4rem .8rem;margin:0 0 .6rem;font-size:.68rem" onclick="baNovAddItem()">Adicionar item</button>
+            <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+              <button class="ba-btn" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.68rem" onclick="baNovSalvar(true)">Salvar e publicar</button>
+              <button class="ba-btn ghost" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.68rem" onclick="baNovSalvar(false)">Salvar rascunho</button>
+              <button class="ba-btn ghost" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.68rem" onclick="baNovPreview()">Pré-visualizar</button>
+              <button class="ba-btn ghost" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.68rem" onclick="document.getElementById('ba-nov-form').style.display='none'">Cancelar</button>
+            </div>
+            <p class="ba-err" id="ba-nov-err" style="display:none;margin-top:.5rem"></p>
+          </div>
+        </div>
         <div class="ba-card" id="ba-crm-config" style="display:none">
           <div class="ba-slabel" style="margin-top:0">CRM de clientes</div>
           <p style="color:var(--prata-dim);font-size:.8rem;margin-bottom:.9rem">Quem tem plano, quem está demorando a voltar e quem é novo. O sistema descobre de quanto em quanto tempo cada cliente costuma vir e avisa quando ele passa do dia. Toque num número para filtrar.</p>
@@ -7572,6 +7626,8 @@ function baGestaoTab(sub){
   document.getElementById('ba-financeiro-config').style.display = sub==='financeiro' ? 'block' : 'none';
   document.getElementById('ba-ia-config').style.display = sub==='ia' ? 'block' : 'none';
   document.getElementById('ba-crm-config').style.display = sub==='crm' ? 'block' : 'none';
+  document.getElementById('ba-novidades-config').style.display = sub==='novidades' ? 'block' : 'none';
+  if(sub==='novidades') baNovAdminRender();
   if(sub==='crm') baRenderCrm();
   if(sub==='ia'){ baIaPopularRecarga(); baIaRender(); }
   if(sub==='financeiro') baFinanceiroTab('contasapagar');
@@ -13340,6 +13396,123 @@ async function baRenderHoje(){
       <div class="hj-card"><div class="hj-lb">Precisa de atenção</div>${atHtml}</div>
     </div>`;
 }
+// ══ Novidades do Prime Staff: janela "o que mudou" (até 3 vezes por pessoa), histórico em Perfil e cadastro em Gestão ══
+const BA_NOV_GRUPOS = { novo:['Novo','nov-t-novo'], melhor:['Melhorou','nov-t-melhor'], corrigido:['Corrigido','nov-t-corr'], breve:['Ainda não mudou · em breve','nov-t-breve'] };
+const BA_NOV_QUEM = { admin:'Admin', barbeiro:'Barbeiro', recepcao:'Recepção' }, BA_NOV_MAX = 3;
+let baNovAtual = null, baNovLista = [];
+const baNovPerfil = () => baCurrentRole==='admin' ? 'admin' : baCurrentRole==='vendas' ? 'recepcao' : 'barbeiro';
+const baNovItens = n => (Array.isArray(n && n.itens) ? n.itens : []).filter(i=>i && i.t && Array.isArray(i.a) && i.a.includes(baNovPerfil()));
+const baNovData = d => String(d||'').slice(0,10).split('-').reverse().join('/');
+function baNovAbrir(n, vezes){
+  baNovAtual = n;
+  document.getElementById('baNovEyebrow').textContent = 'Atualização de ' + baNovData(n.data).slice(0,5);
+  document.getElementById('baNovTitulo').textContent = n.titulo || 'O que mudou no Prime Staff';
+  const lead = document.getElementById('baNovResumo'); lead.textContent = n.resumo || ''; lead.style.display = n.resumo ? '' : 'none';
+  const its = baNovItens(n);
+  document.getElementById('baNovCorpo').innerHTML = Object.keys(BA_NOV_GRUPOS).map(g=>{
+    const xs = its.filter(i=>i.g===g); if(!xs.length) return '';
+    return `<section class="nov-sec"><span class="nov-tag ${BA_NOV_GRUPOS[g][1]}">${BA_NOV_GRUPOS[g][0]}</span>` + xs.map(i=>
+      `<div class="nov-it"><div><b>${primeEsc(i.t)}</b>${i.d?`<p>${primeEsc(i.d)}</p>`:''}</div>${i.a.length<3?`<span class="nov-who">${i.a.map(a=>BA_NOV_QUEM[a]).filter(Boolean).join(' · ')}</span>`:''}</div>`).join('') + '</section>';
+  }).join('') || '<p style="color:var(--prata-dim)">Nada novo para o seu perfil nesta atualização.</p>';
+  const pips = document.getElementById('baNovPips');
+  if(vezes==null){ pips.innerHTML = ''; }
+  else { const resta = BA_NOV_MAX - vezes; pips.innerHTML = Array.from({length:BA_NOV_MAX},(_,i)=>`<i class="${i<vezes?'on':''}"></i>`).join('') + `<span>${resta>0?`Aparece mais ${resta} ${resta===1?'vez':'vezes'}`:'Última vez'}</span>`; }
+  document.getElementById('baNovOk').style.display = vezes==null ? 'none' : '';
+  document.getElementById('baNovDepois').textContent = vezes==null ? 'Fechar' : 'Ver depois';
+  document.getElementById('baNovModal').classList.add('open');
+  document.getElementById('baNovCorpo').scrollTop = 0;
+}
+function baNovFechar(){ document.getElementById('baNovModal').classList.remove('open'); }
+async function baNovEntendi(){
+  const n = baNovAtual; baNovFechar();
+  if(n && n.id){ const { error } = await sb.rpc('novidade_encerrar', { p_id:n.id }); if(error) console.error('novidade_encerrar', error); }
+}
+// depois do login: se há novidade pendente pra esta pessoa, conta uma vez por sessão do navegador e abre
+async function baNovidadesCheck(){
+  try{
+    const { data, error } = await sb.rpc('novidade_para_mim', { p_contar:false });
+    if(error || !data) return;
+    const key = 'baNov'+data.id;
+    try{ if(sessionStorage.getItem(key)) return; }catch(e){}
+    if(!baNovItens(data).length){ await sb.rpc('novidade_encerrar', { p_id:data.id }); return; }   // nada pro perfil dela: não gasta as 3 vezes
+    const c = await sb.rpc('novidade_para_mim', { p_contar:true });
+    if(c.error || !c.data) return;
+    try{ sessionStorage.setItem(key, '1'); }catch(e){}
+    baNovAbrir(c.data, c.data.vezes);
+  }catch(e){ console.error('baNovidadesCheck', e); }
+}
+// histórico em Perfil › Novidades
+async function baNovHistorico(){
+  const card = document.getElementById('ba-nov-card'), box = document.getElementById('ba-nov-hist'); if(!card||!box) return;
+  const { data, error } = await sb.from('novidades').select('*').eq('publicada', true).order('data',{ascending:false}).order('id',{ascending:false}).limit(15);
+  if(error){ console.error('baNovHistorico', error); card.style.display = 'none'; return; }
+  baNovLista = (data||[]).filter(n=>baNovItens(n).length);
+  card.style.display = baNovLista.length ? '' : 'none';
+  box.innerHTML = baNovLista.map((n,i)=>`<button type="button" class="nov-row" onclick="baNovAbrir(baNovLista[${i}], null)"><span>${primeEsc(n.titulo)}</span><small>${baNovData(n.data)}</small></button>`).join('');
+}
+// cadastro (Gestão › Novidades, admin)
+let baNovEditId = null;
+async function baNovAdminRender(){
+  const box = document.getElementById('ba-nov-admin-lista'); if(!box) return;
+  const { data, error } = await sb.from('novidades').select('*').order('data',{ascending:false}).order('id',{ascending:false});
+  if(error){ console.error('baNovAdminRender', error); box.innerHTML = '<p style="color:var(--prata-dim)">Não foi possível carregar.</p>'; return; }
+  baNovLista = data||[];
+  box.innerHTML = baNovLista.length ? baNovLista.map((n,i)=>`<div class="cap-row"><div class="cap-row-head"><span class="cap-row-name">${primeEsc(n.titulo)}</span><span class="cap-badge ${n.publicada?'cap-badge--pago':'cap-badge--pendente'}">${n.publicada?'Publicada':'Rascunho'}</span></div>
+    <div class="cap-row-tags">${baNovData(n.data)} · ${(n.itens||[]).length} item${(n.itens||[]).length===1?'':'s'}</div>
+    <div class="cap-row-foot"><span></span><span class="cap-row-actions"><span class="cap-action" onclick="baNovForm(${i})">editar</span><span class="cap-action" onclick="baNovPublicar(${n.id},${!n.publicada})">${n.publicada?'despublicar':'publicar'}</span><button class="exp-remove" onclick="baNovExcluir(${n.id},this)">remover</button></span></div></div>`).join('') : '<p style="color:var(--prata-dim);font-size:.82rem">Nenhuma novidade ainda.</p>';
+}
+function baNovItemHtml(it){
+  it = it || { g:'novo', t:'', d:'', a:['admin','barbeiro','recepcao'] };
+  const sel = Object.keys(BA_NOV_GRUPOS).map(g=>`<option value="${g}"${it.g===g?' selected':''}>${BA_NOV_GRUPOS[g][0]}</option>`).join('');
+  const chk = Object.keys(BA_NOV_QUEM).map(k=>`<label style="display:inline-flex;align-items:center;gap:.3rem;font-size:.74rem;color:var(--prata-dim);margin-right:.7rem"><input type="checkbox" data-aud="${k}"${(it.a||[]).includes(k)?' checked':''} style="accent-color:var(--dourado)">${BA_NOV_QUEM[k]}</label>`).join('');
+  return `<div class="nov-item-ed" style="border:1px solid var(--hair);border-radius:8px;padding:.6rem;margin-bottom:.5rem">
+    <div style="display:flex;gap:.4rem;flex-wrap:wrap"><select class="add-input" data-f="g" style="flex:1;min-width:150px">${sel}</select><input type="text" class="add-input" data-f="t" placeholder="Título curto" maxlength="90" value="${primeEsc(it.t||'')}" style="flex:2;min-width:160px"></div>
+    <textarea class="add-input" data-f="d" rows="2" maxlength="300" placeholder="Explicação em uma ou duas frases" style="margin-top:.4rem;width:100%">${primeEsc(it.d||'')}</textarea>
+    <div style="margin-top:.4rem;display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap"><div>${chk}</div><span class="cap-action" onclick="this.closest('.nov-item-ed').remove()">remover item</span></div></div>`;
+}
+function baNovAddItem(it){ document.getElementById('ba-nov-itens').insertAdjacentHTML('beforeend', baNovItemHtml(it)); }
+function baNovForm(i){
+  const n = i==null ? null : baNovLista[i]; baNovEditId = n ? n.id : null;
+  document.getElementById('ba-nov-form').style.display = 'block';
+  document.getElementById('ba-nov-data').value = n ? String(n.data).slice(0,10) : primeLocalDate();
+  document.getElementById('ba-nov-titulo-in').value = n ? n.titulo : 'O que mudou no Prime Staff';
+  document.getElementById('ba-nov-resumo-in').value = n ? (n.resumo||'') : 'Resumo do que ficou diferente nos últimos dias. Só aparece o que vale para o seu perfil.';
+  document.getElementById('ba-nov-itens').innerHTML = '';
+  (n && n.itens && n.itens.length ? n.itens : [null]).forEach(it=>baNovAddItem(it));
+  document.getElementById('ba-nov-err').style.display = 'none';
+}
+function baNovLer(){
+  const itens = [...document.querySelectorAll('#ba-nov-itens .nov-item-ed')].map(r=>({
+    g: r.querySelector('[data-f="g"]').value, t: r.querySelector('[data-f="t"]').value.trim(), d: r.querySelector('[data-f="d"]').value.trim(),
+    a: [...r.querySelectorAll('[data-aud]:checked')].map(c=>c.dataset.aud) })).filter(i=>i.t || i.d);
+  return { data: document.getElementById('ba-nov-data').value, titulo: document.getElementById('ba-nov-titulo-in').value.trim(), resumo: document.getElementById('ba-nov-resumo-in').value.trim() || null, itens };
+}
+function baNovErr(m){ const e = document.getElementById('ba-nov-err'); e.textContent = m; e.style.display = 'block'; }
+function baNovValida(n){
+  if(n.titulo.length<3) return 'Digite o título.';
+  if(!n.itens.length) return 'Adicione pelo menos um item.';
+  if(n.itens.some(i=>!i.t)) return 'Todo item precisa de um título.';
+  if(n.itens.some(i=>!i.a.length)) return 'Marque para quem vale cada item.';
+  return null;
+}
+function baNovPreview(){ const n = baNovLer(), m = baNovValida(n); if(m) return baNovErr(m); document.getElementById('ba-nov-err').style.display = 'none'; baNovAbrir({ ...n, id:null }, null); }
+async function baNovSalvar(publicar){
+  const n = baNovLer(), m = baNovValida(n); if(m) return baNovErr(m);
+  const row = { ...n, ...(publicar ? { publicada:true } : {}) };
+  const { error } = baNovEditId ? await sb.from('novidades').update(row).eq('id', baNovEditId) : await sb.from('novidades').insert({ ...row, publicada: !!publicar });
+  if(error){ console.error('baNovSalvar', error); return baNovErr('Não foi possível salvar. Tente de novo.'); }
+  document.getElementById('ba-nov-form').style.display = 'none'; baNovEditId = null; baNovAdminRender();
+}
+async function baNovPublicar(id, publicada){
+  const { error } = await sb.from('novidades').update({ publicada }).eq('id', id);
+  if(error) console.error('baNovPublicar', error); baNovAdminRender();
+}
+async function baNovExcluir(id, btn){
+  if(btn.dataset.ok!=='1'){ btn.dataset.ok = '1'; btn.textContent = 'confirmar remoção'; setTimeout(()=>{ btn.dataset.ok = ''; btn.textContent = 'remover'; }, 4000); return; }
+  const { error } = await sb.from('novidades').delete().eq('id', id);
+  if(error) console.error('baNovExcluir', error); baNovAdminRender();
+}
+
 function baMinutosEntre(a,b){ const m=t=>{const [h,mi]=t.split(':').map(Number);return h*60+mi}; return m(b)-m(a); }
 
 // ══ Léo da equipe (assistente de consulta): atalhos sem IA para todos, pergunta livre só para admin ══
@@ -14969,6 +15142,7 @@ function baEnter(barber){
   baMenuGroups();
   document.getElementById('ba-tabbar').style.display='';
   baTab(isAdmin ? 'hoje' : 'agenda');
+  setTimeout(baNovidadesCheck, 1500);
 }
 // ── menu lateral (computador): grupos só aparecem se tiver aba visível pro perfil; recolher guarda a escolha ──
 function baMenuGroups(){
@@ -15068,6 +15242,7 @@ function baRenderPerfil(){
   document.getElementById('ba-perfil-comm-pct').textContent = Math.round(pct*100);
   document.getElementById('ba-perfil-comm-salao').textContent = 100-Math.round(pct*100);
   document.getElementById('ba-perfil-email').value = baCurrentBarberEmail || '';
+  baNovHistorico();
 }
 function baRenderRoster(){
   const roster = baGetRoster();
