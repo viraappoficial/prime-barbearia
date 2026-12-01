@@ -6864,7 +6864,7 @@ let baZapListSeq = 0;
 async function baRenderZapList(){
   const seq = ++baZapListSeq;
   const _crmBtn = document.getElementById('ba-zap-crm-toggle');
-  if(_crmBtn) _crmBtn.style.display = (typeof barbeiro!=='undefined' && barbeiro && (barbeiro.role==='admin'||barbeiro.role==='vendas')) ? '' : 'none';
+  if(_crmBtn) _crmBtn.style.display = (baCurrentRole==='admin'||baCurrentRole==='vendas') ? '' : 'none';
   if(baZapListMode === 'crm'){ return baRenderPlano(); }   // chamadas em paralelo (timer + clique) terminam fora de ordem: só a mais nova pode desenhar
   const table = baZapListMode === 'archived' ? 'whatsapp_archived_conversations' : 'whatsapp_conversations';
   const { data, error } = await sb.from(table).select('*').order('last_at',{ascending:false}).limit(100);
