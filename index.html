@@ -4322,47 +4322,72 @@ addEventListener('resize', caApplyMode, {passive:true});
 #barberApp .ba-zap-doc-nm{font-size:.78rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-all}
 #barberApp .ba-zap-bubble-media{max-width:220px;border-radius:4px;display:block;margin-bottom:.3rem;cursor:pointer}
 #barberApp .ba-zap-empty{color:var(--prata-dim);font-size:.82rem;padding:1.2rem 0;text-align:center}
-/* ── Plano de ação (CRM de reconquista) dentro do Zap ── */
-#barberApp .pl-wrap{padding:1rem 1.1rem 1.4rem;display:flex;flex-direction:column;gap:1rem}
-#barberApp .pl-hero{background:var(--glass-card);backdrop-filter:var(--glass-blur);border:1px solid var(--dourado-dim);border-radius:12px;padding:1rem 1.1rem;box-shadow:inset 0 1px 0 rgba(237,237,232,.08),0 6px 24px rgba(0,0,0,.26)}
-#barberApp .pl-hero-top{display:flex;align-items:center;justify-content:space-between;gap:.7rem;flex-wrap:wrap}
-#barberApp .pl-hero h3{font-family:var(--font-display);font-size:.95rem;letter-spacing:.12em;color:var(--dourado);margin:0}
-#barberApp .pl-sub{font-size:.7rem;color:var(--prata-dim);margin-top:.25rem}
-#barberApp .pl-switch{display:inline-flex;align-items:center;gap:.45rem;font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;border:1px solid var(--hair);border-radius:99px;padding:.3rem .75rem;background:none;color:var(--prata-dim);cursor:pointer;font-family:var(--font-body)}
-#barberApp .pl-switch i{width:8px;height:8px;border-radius:50%;background:var(--erro);display:inline-block}
+/* ── Reconquista (plano de ação do CRM): tela própria dentro do Zap ── */
+#barberApp .ba-zap-screen{position:relative}
+#barberApp .pl-screen{position:absolute;inset:0;z-index:6;background:var(--verde-noite);overflow:auto;display:none;-webkit-overflow-scrolling:touch}
+#barberApp .pl-in{max-width:1180px;margin:0 auto;padding:1.4rem 1.6rem 2.4rem;display:flex;flex-direction:column;gap:1.2rem}
+#barberApp .pl-top{display:flex;align-items:center;justify-content:space-between;gap:1rem;flex-wrap:wrap}
+#barberApp .pl-top h2{font-family:var(--font-display);font-size:1.25rem;letter-spacing:.14em;color:var(--dourado);margin:0}
+#barberApp .pl-top p{margin:.3rem 0 0;font-size:.78rem;color:var(--prata-dim)}
+#barberApp .pl-top-r{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap}
+#barberApp .pl-switch{display:inline-flex;align-items:center;gap:.5rem;font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--hair);border-radius:99px;padding:.5rem 1rem;background:none;color:var(--prata-dim);cursor:pointer;font-family:var(--font-body)}
+#barberApp .pl-switch i{width:9px;height:9px;border-radius:50%;background:var(--erro);display:inline-block}
 #barberApp .pl-switch.on{color:var(--verde-neon);border-color:var(--verde-neon)}
 #barberApp .pl-switch.on i{background:var(--verde-neon);box-shadow:0 0 8px rgba(53,197,88,.6)}
-#barberApp .pl-bar{height:6px;border-radius:99px;background:var(--hair);margin-top:.9rem;overflow:hidden}
-#barberApp .pl-bar>b{display:block;height:100%;background:linear-gradient(90deg,var(--dourado),var(--dourado-claro));border-radius:99px;transition:width .4s}
-#barberApp .pl-bar-l{display:flex;justify-content:space-between;font-size:.64rem;color:var(--prata-dim);margin-top:.35rem}
-#barberApp .pl-funil{display:grid;grid-template-columns:repeat(2,1fr);gap:.55rem}
-#barberApp .pl-k{background:var(--glass-card);border:1px solid var(--hair);border-radius:10px;padding:.7rem .5rem;text-align:center}
-#barberApp .pl-k b{display:block;font-family:var(--font-display);font-size:1.35rem;color:var(--prata);line-height:1.1}
-#barberApp .pl-k span{display:block;font-size:.58rem;letter-spacing:.1em;text-transform:uppercase;color:var(--prata-dim);margin-top:.3rem}
+#barberApp .pl-voltar{font-size:.68rem;letter-spacing:.12em;text-transform:uppercase;border:1px solid var(--dourado-dim);border-radius:99px;padding:.5rem 1rem;background:none;color:var(--dourado);cursor:pointer;font-family:var(--font-body)}
+#barberApp .pl-kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:.8rem}
+#barberApp .pl-k{background:var(--glass-card);backdrop-filter:var(--glass-blur);border:1px solid var(--hair);border-radius:12px;padding:1rem 1.1rem;box-shadow:inset 0 1px 0 rgba(237,237,232,.08),0 6px 24px rgba(0,0,0,.26)}
+#barberApp .pl-k span{display:block;font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--prata-dim)}
+#barberApp .pl-k b{display:block;font-family:var(--font-display);font-size:1.9rem;color:var(--prata);line-height:1.15;margin-top:.35rem}
+#barberApp .pl-k small{display:block;font-size:.68rem;color:var(--prata-dim);margin-top:.2rem}
 #barberApp .pl-k.ok b{color:var(--verde-neon)}
 #barberApp .pl-k.gold b{color:var(--dourado)}
-#barberApp .pl-conv{font-size:.7rem;color:var(--prata-dim);text-align:center}
-#barberApp .pl-conv b{color:var(--dourado)}
+#barberApp .pl-bar{height:6px;border-radius:99px;background:var(--hair);margin-top:.7rem;overflow:hidden}
+#barberApp .pl-bar>b{display:block;height:100%;margin:0;font-size:0;background:linear-gradient(90deg,var(--dourado),var(--dourado-claro));border-radius:99px;transition:width .4s}
+#barberApp .pl-tools{display:flex;gap:.7rem;align-items:center;flex-wrap:wrap}
+#barberApp .pl-busca{flex:1;min-width:200px;background:var(--grafite);border:1px solid var(--hair);border-radius:99px;padding:.6rem 1rem;color:var(--prata);font-family:var(--font-body);font-size:.82rem}
+#barberApp .pl-busca:focus{outline:none;border-color:var(--dourado-dim)}
 #barberApp .pl-filtros{display:flex;gap:.4rem;flex-wrap:wrap}
-#barberApp .pl-f{font-size:.62rem;letter-spacing:.08em;text-transform:uppercase;padding:.35rem .7rem;border-radius:99px;border:1px solid var(--hair);background:none;color:var(--prata-dim);cursor:pointer;font-family:var(--font-body)}
+#barberApp .pl-f{font-size:.64rem;letter-spacing:.09em;text-transform:uppercase;padding:.45rem .85rem;border-radius:99px;border:1px solid var(--hair);background:none;color:var(--prata-dim);cursor:pointer;font-family:var(--font-body)}
+#barberApp .pl-f em{font-style:normal;color:var(--dourado);margin-left:.35rem}
 #barberApp .pl-f.on{border-color:var(--dourado);color:var(--dourado)}
-#barberApp .pl-card{display:grid;grid-template-columns:auto 1fr;gap:.55rem .75rem;align-items:center;padding:.75rem .8rem;border:1px solid var(--hair);border-radius:10px;background:var(--glass-card);cursor:pointer;transition:border-color .2s}
-#barberApp .pl-card:hover{border-color:var(--dourado-dim)}
-#barberApp .pl-card .nm{font-size:.86rem;color:var(--prata);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#barberApp .pl-card .mt{font-size:.66rem;color:var(--prata-dim);margin-top:.15rem}
-#barberApp .pl-info{flex:1;min-width:0}
-#barberApp .pl-dots{display:inline-flex;gap:3px;margin-left:.4rem;vertical-align:middle}
-#barberApp .pl-dots i{width:6px;height:6px;border-radius:50%;background:var(--hair)}
+#barberApp .pl-tab{border:1px solid var(--hair);border-radius:12px;background:var(--glass-card);overflow:hidden}
+#barberApp .pl-row{display:grid;grid-template-columns:minmax(0,2.4fr) minmax(0,1fr) minmax(0,1.1fr) minmax(0,1.3fr) minmax(0,1.1fr) 112px;gap:.8rem;align-items:center;padding:.8rem 1.1rem;border-bottom:1px solid var(--hair)}
+#barberApp .pl-row:last-child{border-bottom:none}
+#barberApp .pl-row.h{padding:.7rem 1.1rem;background:rgba(198,167,94,.06);font-size:.6rem;letter-spacing:.14em;text-transform:uppercase;color:var(--prata-dim)}
+#barberApp .pl-row.h button{background:none;border:none;color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;cursor:pointer;padding:0;text-align:left}
+#barberApp .pl-row.h button.on{color:var(--dourado)}
+#barberApp .pl-row:not(.h){cursor:pointer;transition:background .2s}
+#barberApp .pl-row:not(.h):hover{background:rgba(198,167,94,.05)}
+#barberApp .pl-cli{display:flex;align-items:center;gap:.75rem;min-width:0}
+#barberApp .pl-cli .nm{font-size:.9rem;color:var(--prata);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#barberApp .pl-cli .tel{font-size:.68rem;color:var(--prata-dim);margin-top:.1rem}
+#barberApp .pl-c{font-size:.8rem;color:var(--prata);min-width:0}
+#barberApp .pl-c small{display:block;font-size:.66rem;color:var(--prata-dim);margin-top:.1rem}
+#barberApp .pl-lbl{display:none}
+#barberApp .pl-dots{display:inline-flex;gap:3px;margin-right:.4rem;vertical-align:middle}
+#barberApp .pl-dots i{width:7px;height:7px;border-radius:50%;background:var(--hair)}
 #barberApp .pl-dots i.on{background:var(--dourado)}
-#barberApp .pl-badge{font-size:.58rem;letter-spacing:.08em;text-transform:uppercase;padding:.2rem .55rem;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
+#barberApp .pl-badge{display:inline-block;font-size:.6rem;letter-spacing:.09em;text-transform:uppercase;padding:.25rem .65rem;border-radius:99px;border:1px solid currentColor;white-space:nowrap}
 #barberApp .pl-badge.e-novo,#barberApp .pl-badge.e-descanso{color:var(--prata-dim)}
 #barberApp .pl-badge.e-tentativa1,#barberApp .pl-badge.e-tentativa2{color:var(--dourado)}
 #barberApp .pl-badge.e-respondeu,#barberApp .pl-badge.e-agendou{color:var(--verde-neon)}
 #barberApp .pl-badge.e-chamar{color:var(--alerta)}
 #barberApp .pl-badge.e-adiado{color:var(--violeta)}
 #barberApp .pl-badge.e-recusou,#barberApp .pl-badge.e-numero_errado{color:var(--erro)}
-#barberApp .pl-acao{grid-column:1/-1;display:flex;align-items:center;justify-content:space-between;gap:.5rem}
-#barberApp .pl-sel{background:var(--grafite);color:var(--prata-dim);border:1px solid var(--hair);border-radius:6px;font-size:.62rem;padding:.25rem .3rem;font-family:var(--font-body);max-width:110px}
+#barberApp .pl-sel{background:var(--grafite);color:var(--prata-dim);border:1px solid var(--hair);border-radius:8px;font-size:.68rem;padding:.4rem .4rem;font-family:var(--font-body);width:100%}
+#barberApp .pl-pag{display:flex;align-items:center;justify-content:space-between;gap:.8rem;flex-wrap:wrap;font-size:.74rem;color:var(--prata-dim)}
+#barberApp .pl-pag button{font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;padding:.45rem .9rem;border-radius:99px;border:1px solid var(--dourado-dim);background:none;color:var(--dourado);cursor:pointer;font-family:var(--font-body)}
+#barberApp .pl-pag button:disabled{opacity:.35;cursor:default}
+#barberApp .pl-vazio{padding:2rem;text-align:center;color:var(--prata-dim);font-size:.85rem}
+@media(max-width:820px){
+  #barberApp .pl-in{padding:1rem 1rem 2rem}
+  #barberApp .pl-row.h{display:none}
+  #barberApp .pl-row{grid-template-columns:1fr 1fr;gap:.55rem .9rem;padding:.9rem 1rem}
+  #barberApp .pl-row .pl-cli{grid-column:1/-1}
+  #barberApp .pl-row .pl-acao{grid-column:1/-1}
+  #barberApp .pl-lbl{display:block;font-size:.56rem;letter-spacing:.12em;text-transform:uppercase;color:var(--prata-dim);margin-bottom:.15rem}
+}
 
 
 #barberApp .ba-zap-ficha-note{width:100%;min-height:6rem;resize:vertical;background:var(--grafite-card);border:1px solid var(--dourado-dim);color:var(--prata);font-family:var(--font-body);font-size:.84rem;padding:.7rem .8rem;border-radius:2px;margin-bottom:.7rem}
@@ -5627,6 +5652,7 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
 
     <!-- ZAP (chat do WhatsApp) — 3 colunas: Atendimento (lista) · conversa · Ficha -->
     <div class="screen ba-zap-screen" id="ba-screen-zap" data-state="list">
+      <div class="pl-screen" id="ba-zap-plano"></div>
       <div class="ba-zap-col ba-zap-col-list" id="ba-zap-col-list">
         <div class="ba-zap-col-head" style="flex-wrap:wrap;row-gap:.6rem">
           <div class="ba-slabel" style="margin:0" id="ba-zap-list-label">Atendimento</div>
@@ -6779,75 +6805,101 @@ function baZapMarkRead(chatId){
   return Promise.resolve(sb.rpc('mark_chat_read', { p_chat_id: chatId })).then(r=>{ if(r && r.error) console.error('mark_chat_read', r.error); });
 }
 
-// ── Plano de ação (CRM de reconquista) ──
-let baPlanoFiltro = 'todos', baPlanoData = null;
+// ── Reconquista (plano de ação do CRM): tela própria dentro do Zap ──
 const PLANO_ETAPAS = { novo:'Na fila', tentativa1:'Contatado 1/3', tentativa2:'Contatado 2/3', respondeu:'Respondeu', agendou:'Agendou', chamar:'Chamar', adiado:'Adiado', recusou:'Não quer', numero_errado:'Nº errado', descanso:'Descansando' };
-function baZapToggleCrm(){
-  baZapListMode = baZapListMode === 'crm' ? 'active' : 'crm';
-  const crm = baZapListMode === 'crm';
-  document.getElementById('ba-zap-list-label').textContent = crm ? 'Reconquista' : 'Atendimento';
-  const b = document.getElementById('ba-zap-crm-toggle'); b.textContent = crm ? '← Conversas' : 'Reconquista'; b.classList.toggle('active', crm);
-  document.getElementById('ba-zap-archived-toggle').style.display = crm ? 'none' : '';
-  baRenderZapList();
-}
+const PLANO_ORDEM = { respondeu:0, chamar:1, agendou:2, tentativa2:3, tentativa1:4, novo:5, adiado:6, descanso:7, numero_errado:8, recusou:9 };
+const PLANO_POR_PAGINA = 12;
+let baPlanoFiltro = 'todos', baPlanoBusca = '', baPlanoOrd = { k:'ultima_visita', d:-1 }, baPlanoPag = 0, baPlanoData = null, baPlanoTimer = null;
+function baPlanoBr(d){ return d ? d.slice(8,10)+'/'+d.slice(5,7) : '—'; }
 function baPlanoDias(d){ if(!d) return null; return Math.floor((Date.now() - new Date(d+'T12:00:00').getTime())/864e5); }
 function baPlanoProx(a){
-  if(!['novo','tentativa1','tentativa2','descanso'].includes(a.etapa) || !a.proxima_acao) return '';
+  if(!['novo','tentativa1','tentativa2','descanso'].includes(a.etapa) || !a.proxima_acao) return '—';
   const h = (new Date(a.proxima_acao).getTime() - Date.now())/36e5;
-  if(h <= 0) return a.etapa==='descanso' ? 'volta em breve' : 'próximo: na vez';
-  return 'próximo: ' + (h < 24 ? 'hoje' : 'em ' + Math.round(h/24) + 'd');
+  if(h <= 0) return a.etapa==='descanso' ? 'em breve' : 'na vez';
+  return h < 24 ? 'hoje' : 'em ' + Math.round(h/24) + ' dias';
 }
-async function baRenderPlano(){
-  const list = document.getElementById('ba-zap-list');
+function baPlanoFiltroOk(a){
+  const f = baPlanoFiltro;
+  return f==='todos' ? true : f==='fila' ? a.etapa==='novo' : f==='contato' ? ['tentativa1','tentativa2','descanso'].includes(a.etapa)
+    : f==='resp' ? ['respondeu','adiado'].includes(a.etapa) : f==='agendou' ? a.etapa==='agendou' : f==='chamar' ? a.etapa==='chamar' : ['recusou','numero_errado'].includes(a.etapa);
+}
+function baPlanoOrdenar(l){
+  const { k, d } = baPlanoOrd;
+  const val = a => k==='nome' ? (a.nome||'').toLowerCase() : k==='etapa' ? (PLANO_ORDEM[a.etapa] ?? 99) : k==='proxima_acao' ? (a.proxima_acao ? new Date(a.proxima_acao).getTime() : 9e15) : (a.ultima_visita || '');
+  return l.slice().sort((x,y)=>{ const a = val(x), b = val(y); return (a<b ? -1 : a>b ? 1 : 0) * d || (x.nome||'').localeCompare(y.nome||''); });
+}
+function baPlanoOrdenarPor(k){ baPlanoOrd = { k, d: baPlanoOrd.k===k ? -baPlanoOrd.d : (k==='nome'||k==='etapa'||k==='proxima_acao' ? 1 : -1) }; baPlanoPag = 0; baPlanoTabela(); }
+function baZapToggleCrm(){
+  const box = document.getElementById('ba-zap-plano');
+  const abrir = baZapListMode !== 'crm';
+  baZapListMode = abrir ? 'crm' : 'active';
+  box.style.display = abrir ? 'block' : 'none';
+  clearInterval(baPlanoTimer); baPlanoTimer = null;
+  if(abrir){ baPlanoCarregar(); baPlanoTimer = setInterval(()=>{ if(baZapListMode==='crm') baPlanoCarregar(true); }, 30000); }
+  else baRenderZapList();
+}
+async function baPlanoCarregar(silencioso){
+  const box = document.getElementById('ba-zap-plano');
+  if(!silencioso) box.innerHTML = '<div class="pl-in"><div class="pl-vazio">Carregando…</div></div>';
   const { data, error } = await sb.rpc('crm_plano_lista');
   if(baZapListMode !== 'crm') return;
-  if(error || !data){ list.innerHTML = '<div class="ba-zap-empty">O plano é só para Admin e Vendas.</div>'; return; }
-  baPlanoData = data;
-  const al = data.alvos || [];
-  const c = e => al.filter(a=>e.includes(a.etapa)).length;
-  const total = al.length, contatados = al.filter(a=>a.tentativas>0).length;
-  const resp = c(['respondeu','agendou','chamar','adiado']), agend = c(['agendou']);
+  if(error || !data){ box.innerHTML = '<div class="pl-in"><div class="pl-top"><h2>Reconquista</h2><button class="pl-voltar" onclick="baZapToggleCrm()">← Conversas</button></div><div class="pl-vazio">A Reconquista é só para Admin e Vendas.</div></div>'; return; }
+  baPlanoData = data; baPlanoDesenhar();
+}
+function baPlanoDesenhar(){
+  const box = document.getElementById('ba-zap-plano'), data = baPlanoData; if(!data) return;
+  const al = data.alvos || [], c = e => al.filter(a=>e.includes(a.etapa)).length;
+  const total = al.length, contatados = al.filter(a=>a.tentativas>0).length, resp = c(['respondeu','agendou','chamar','adiado']), agend = c(['agendou']);
   const pct = Math.min(100, Math.round((data.hoje||0)/(data.limite||7)*100));
+  box.innerHTML = `<div class="pl-in">
+    <div class="pl-top"><div><h2>Reconquista de clientes</h2><p>Quem passa de 15 dias sem cortar entra sozinho, todo dia. O Léo chama, oferece horário e você acompanha aqui.</p></div>
+      <div class="pl-top-r"><button class="pl-switch ${data.ativo?'on':''}" onclick="baPlanoLigar(${data.ativo?'false':'true'})"><i></i>${data.ativo?'Ligado':'Pausado'}</button><button class="pl-voltar" onclick="baZapToggleCrm()">← Conversas</button></div></div>
+    <div class="pl-kpis">
+      <div class="pl-k"><span>Na lista</span><b>${total}</b><small>clientes sem cortar há 15+ dias</small></div>
+      <div class="pl-k gold"><span>Contatados</span><b>${contatados}</b><small>${total?Math.round(contatados/total*100):0}% da lista</small></div>
+      <div class="pl-k ok"><span>Responderam</span><b>${resp}</b><small>${contatados?Math.round(resp/contatados*100):0}% dos contatados</small></div>
+      <div class="pl-k ok"><span>Agendaram</span><b>${agend}</b><small>${total?Math.round(agend/total*100):0}% da lista</small></div>
+      <div class="pl-k"><span>Mensagens hoje</span><b>${data.hoje||0}<small style="display:inline;font-size:.9rem;font-family:var(--font-body)"> / ${data.limite}</small></b><div class="pl-bar"><b style="width:${pct}%"></b></div><small>${data.ativo?'enviando das 9h às 19h':'pausado: nada é enviado'}</small></div>
+    </div>
+    <div class="pl-tools"><input class="pl-busca" id="pl-busca" type="search" placeholder="Buscar por nome, telefone ou barbeiro…" value="${primeEsc(baPlanoBusca)}" oninput="baPlanoBusca=this.value;baPlanoPag=0;baPlanoTabela()">
+      <div class="pl-filtros" id="pl-filtros"></div></div>
+    <div id="pl-tabela"></div></div>`;
+  baPlanoTabela();
+}
+function baPlanoTabela(){
+  const data = baPlanoData, al = data.alvos || [];
   const filtros = [['todos','Todos'],['fila','Na fila'],['contato','Em contato'],['resp','Responderam'],['agendou','Agendaram'],['chamar','Chamar'],['fora','Fora']];
-  const pass = a => baPlanoFiltro==='todos' ? true : baPlanoFiltro==='fila' ? a.etapa==='novo' : baPlanoFiltro==='contato' ? ['tentativa1','tentativa2','descanso'].includes(a.etapa)
-    : baPlanoFiltro==='resp' ? ['respondeu','adiado'].includes(a.etapa) : baPlanoFiltro==='agendou' ? a.etapa==='agendou' : baPlanoFiltro==='chamar' ? a.etapa==='chamar' : ['recusou','numero_errado'].includes(a.etapa);
+  const q = baPlanoBusca.trim().toLowerCase();
+  const buscaOk = a => !q || (a.nome||'').toLowerCase().includes(q) || (a.phone||'').includes(q.replace(/\D/g,'') || '§') || (a.barbeiro||'').toLowerCase().includes(q);
+  const base = al.filter(buscaOk);
+  document.getElementById('pl-filtros').innerHTML = filtros.map(([k,l])=>{ const n = base.filter(a=>{ const f = baPlanoFiltro; baPlanoFiltro = k; const ok = baPlanoFiltroOk(a); baPlanoFiltro = f; return ok; }).length; return `<button class="pl-f ${baPlanoFiltro===k?'on':''}" onclick="baPlanoFiltro='${k}';baPlanoPag=0;baPlanoTabela()">${l}<em>${n}</em></button>`; }).join('');
+  const lista = baPlanoOrdenar(base.filter(baPlanoFiltroOk));
+  const pags = Math.max(1, Math.ceil(lista.length / PLANO_POR_PAGINA)); if(baPlanoPag >= pags) baPlanoPag = pags - 1;
+  const pagina = lista.slice(baPlanoPag*PLANO_POR_PAGINA, (baPlanoPag+1)*PLANO_POR_PAGINA);
+  const th = (k, l) => `<button class="${baPlanoOrd.k===k?'on':''}" onclick="baPlanoOrdenarPor('${k}')">${l}${baPlanoOrd.k===k ? (baPlanoOrd.d>0?' ↑':' ↓') : ''}</button>`;
   const opts = ['novo','respondeu','agendou','adiado','chamar','recusou','numero_errado'].map(e=>`<option value="${e}">${PLANO_ETAPAS[e]}</option>`).join('');
-  list.innerHTML = `<div class="pl-wrap">
-    <div class="pl-hero">
-      <div class="pl-hero-top"><div><h3>Reconquista de clientes</h3><div class="pl-sub">Quem passa de 15 dias sem cortar entra sozinho, todo dia</div></div>
-        <button class="pl-switch ${data.ativo?'on':''}" onclick="baPlanoLigar(${data.ativo?'false':'true'})"><i></i>${data.ativo?'Ligado':'Pausado'}</button></div>
-      <div class="pl-bar"><b style="width:${pct}%"></b></div>
-      <div class="pl-bar-l"><span>${data.hoje||0} de ${data.limite} mensagens hoje</span><span>${data.ativo?'enviando 9h–19h':'nenhuma mensagem sai enquanto estiver pausado'}</span></div>
-    </div>
-    <div class="pl-funil">
-      <div class="pl-k"><b>${total}</b><span>Na lista</span></div>
-      <div class="pl-k gold"><b>${contatados}</b><span>Contatados</span></div>
-      <div class="pl-k ok"><b>${resp}</b><span>Responderam</span></div>
-      <div class="pl-k ok"><b>${agend}</b><span>Agendaram</span></div>
-    </div>
-    <div class="pl-conv">Conversão: <b>${total?Math.round(agend/total*100):0}%</b> agendaram · <b>${contatados?Math.round(resp/contatados*100):0}%</b> dos contatados responderam</div>
-    <div class="pl-filtros">${filtros.map(([k,l])=>`<button class="pl-f ${baPlanoFiltro===k?'on':''}" onclick="baPlanoFiltro='${k}';baRenderPlano()">${l}</button>`).join('')}</div>
-    <div style="display:flex;flex-direction:column;gap:.5rem">${al.filter(pass).map(a=>{
-      const d = baPlanoDias(a.ultima_visita), t = a.tentativas||0;
-      return `<div class="pl-card" onclick="baPlanoAbrir('${primeEsc(a.phone)}')">
-        <div class="ba-zap-avatar-ph">${primeEsc((a.nome||'?').charAt(0).toUpperCase())}</div>
-        <div class="pl-info"><div class="nm">${primeEsc(a.nome)}</div>
-          <div class="mt">${a.barbeiro?primeEsc(a.barbeiro)+' · ':''}${d!=null?'último corte há '+d+'d':'sem data'}${t?`<span class="pl-dots">${[0,1,2].map(i=>`<i class="${i<t?'on':''}"></i>`).join('')}</span>`:''}${baPlanoProx(a)?' · '+baPlanoProx(a):''}</div></div>
-        <div class="pl-acao"><span class="pl-badge e-${a.etapa}">${PLANO_ETAPAS[a.etapa]||a.etapa}</span>
-          <select class="pl-sel" onclick="event.stopPropagation()" onchange="baPlanoMarcar(${a.id},this.value)"><option value="">Marcar…</option>${opts}</select></div>
-      </div>`; }).join('') || '<div class="ba-zap-empty">Ninguém nesse filtro.</div>'}</div>
-  </div>`;
+  document.getElementById('pl-tabela').innerHTML = `<div class="pl-tab">
+    <div class="pl-row h"><div>${th('nome','Cliente')}</div><div>Barbeiro</div><div>${th('ultima_visita','Último corte')}</div><div>${th('proxima_acao','Contato')}</div><div>${th('etapa','Status')}</div><div>Ação</div></div>
+    ${pagina.map(a=>{ const d = baPlanoDias(a.ultima_visita), t = a.tentativas||0; return `<div class="pl-row" onclick="baPlanoAbrir('${primeEsc(a.phone)}')">
+      <div class="pl-cli"><div class="ba-zap-avatar-ph">${primeEsc((a.nome||'?').charAt(0).toUpperCase())}</div><div style="min-width:0"><div class="nm">${primeEsc(a.nome)}</div><div class="tel">${primeEsc(baZapFormatPhone('55'+a.phone))}</div></div></div>
+      <div class="pl-c"><span class="pl-lbl">Barbeiro</span>${a.barbeiro?primeEsc(a.barbeiro):'—'}</div>
+      <div class="pl-c"><span class="pl-lbl">Último corte</span>${baPlanoBr(a.ultima_visita)}<small>${d!=null?'há '+d+' dias':''}</small></div>
+      <div class="pl-c"><span class="pl-lbl">Contato</span><span class="pl-dots">${[0,1,2].map(i=>`<i class="${i<t?'on':''}"></i>`).join('')}</span><small style="display:inline">${t?t+'/3':'nenhum'}</small><small>próximo: ${baPlanoProx(a)}</small></div>
+      <div class="pl-c"><span class="pl-lbl">Status</span><span class="pl-badge e-${a.etapa}">${PLANO_ETAPAS[a.etapa]||a.etapa}</span></div>
+      <div class="pl-acao"><select class="pl-sel" onclick="event.stopPropagation()" onchange="baPlanoMarcar(${a.id},this.value)"><option value="">Marcar…</option>${opts}</select></div></div>`; }).join('') || '<div class="pl-vazio">Ninguém encontrado com esse filtro.</div>'}
+  </div>
+  <div class="pl-pag" style="margin-top:.9rem"><span>${lista.length} cliente${lista.length===1?'':'s'} · página ${baPlanoPag+1} de ${pags}</span><span style="display:flex;gap:.5rem"><button ${baPlanoPag<=0?'disabled':''} onclick="baPlanoPag--;baPlanoTabela()">← Anterior</button><button ${baPlanoPag>=pags-1?'disabled':''} onclick="baPlanoPag++;baPlanoTabela()">Próxima →</button></span></div>`;
 }
 async function baPlanoLigar(on){
   const { error } = await sb.rpc('crm_plano_ligar', { p_ligar: on });
   if(error){ alert('Não consegui mudar agora.'); return; }
-  baRenderPlano();
+  baPlanoCarregar(true);
 }
 async function baPlanoMarcar(id, etapa){
   if(!etapa) return;
   const { error } = await sb.rpc('crm_plano_marcar', { p_id: id, p_etapa: etapa });
   if(error){ alert('Não consegui marcar agora.'); return; }
-  baRenderPlano();
+  baPlanoCarregar(true);
 }
 async function baPlanoAbrir(phone){
   const digits = '55' + phone;
@@ -6857,6 +6909,7 @@ async function baPlanoAbrir(phone){
     const { data } = await sb.from('whatsapp_conversations').select('chat_id').in('chat_id', ids).limit(1);
     if(data && data[0]) chatId = data[0].chat_id;
   }
+  baZapToggleCrm();   // fecha a Reconquista e volta para as conversas
   baZapOpenChat(chatId, digits);
 }
 
@@ -6865,7 +6918,7 @@ async function baRenderZapList(){
   const seq = ++baZapListSeq;
   const _crmBtn = document.getElementById('ba-zap-crm-toggle');
   if(_crmBtn) _crmBtn.style.display = (baCurrentRole==='admin'||baCurrentRole==='vendas') ? '' : 'none';
-  if(baZapListMode === 'crm'){ return baRenderPlano(); }   // chamadas em paralelo (timer + clique) terminam fora de ordem: só a mais nova pode desenhar
+  if(baZapListMode === 'crm') return;   // a Reconquista tem tela própria e se atualiza sozinha   // chamadas em paralelo (timer + clique) terminam fora de ordem: só a mais nova pode desenhar
   const table = baZapListMode === 'archived' ? 'whatsapp_archived_conversations' : 'whatsapp_conversations';
   const { data, error } = await sb.from(table).select('*').order('last_at',{ascending:false}).limit(100);
   const list = document.getElementById('ba-zap-list');
