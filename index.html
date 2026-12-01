@@ -4380,6 +4380,25 @@ addEventListener('resize', caApplyMode, {passive:true});
 #barberApp .pl-pag button{font-size:.66rem;letter-spacing:.1em;text-transform:uppercase;padding:.45rem .9rem;border-radius:99px;border:1px solid var(--dourado-dim);background:none;color:var(--dourado);cursor:pointer;font-family:var(--font-body)}
 #barberApp .pl-pag button:disabled{opacity:.35;cursor:default}
 #barberApp .pl-vazio{padding:2rem;text-align:center;color:var(--prata-dim);font-size:.85rem}
+#barberApp .pl-env{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.5fr);gap:1.4rem;background:var(--glass-card);backdrop-filter:var(--glass-blur);border:1px solid var(--dourado-dim);border-radius:14px;padding:1.3rem 1.4rem;box-shadow:inset 0 1px 0 rgba(237,237,232,.08),0 6px 24px rgba(0,0,0,.26)}
+#barberApp .pl-env h3{font-family:var(--font-display);font-size:.95rem;letter-spacing:.14em;color:var(--dourado);margin:0 0 .35rem}
+#barberApp .pl-env p{margin:0;font-size:.76rem;color:var(--prata-dim);line-height:1.5}
+#barberApp .pl-env-st{display:inline-flex;align-items:center;gap:.5rem;font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;margin:.9rem 0 .8rem;color:var(--prata-dim)}
+#barberApp .pl-env-st i{width:9px;height:9px;border-radius:50%;background:var(--erro);display:inline-block}
+#barberApp .pl-env-st.on{color:var(--verde-neon)}
+#barberApp .pl-env-st.on i{background:var(--verde-neon);box-shadow:0 0 8px rgba(53,197,88,.6)}
+#barberApp .pl-go{display:block;width:100%;font-family:var(--font-body);font-size:.78rem;letter-spacing:.16em;text-transform:uppercase;font-weight:500;padding:.95rem 1rem;border-radius:10px;border:1px solid var(--dourado);background:var(--dourado);color:var(--verde-noite);cursor:pointer;box-shadow:0 0 24px rgba(198,167,94,.2)}
+#barberApp .pl-go.stop{background:none;color:var(--erro);border-color:var(--erro);box-shadow:none}
+#barberApp .pl-go:disabled{opacity:.5;cursor:default}
+#barberApp .pl-cfg{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:.9rem;align-content:start}
+#barberApp .pl-cfg label{display:block;font-size:.58rem;letter-spacing:.14em;text-transform:uppercase;color:var(--prata-dim);margin-bottom:.35rem}
+#barberApp .pl-cfg input,#barberApp .pl-cfg select{width:100%;background:var(--grafite);border:1px solid var(--hair);border-radius:8px;padding:.6rem .7rem;color:var(--prata);font-family:var(--font-body);font-size:.9rem}
+#barberApp .pl-cfg input:focus,#barberApp .pl-cfg select:focus{outline:none;border-color:var(--dourado-dim)}
+#barberApp .pl-est{grid-column:1/-1;font-size:.76rem;color:var(--prata-dim);line-height:1.55;border-top:1px solid var(--hair);padding-top:.8rem}
+#barberApp .pl-est b{color:var(--dourado);font-weight:500}
+#barberApp .pl-est.warn b{color:var(--alerta)}
+#barberApp .pl-save{grid-column:1/-1;justify-self:start;font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;padding:.55rem 1.1rem;border-radius:99px;border:1px solid var(--dourado-dim);background:none;color:var(--dourado);cursor:pointer;font-family:var(--font-body)}
+@media(max-width:820px){#barberApp .pl-env{grid-template-columns:1fr}}
 @media(max-width:820px){
   #barberApp .pl-in{padding:1rem 1rem 2rem}
   #barberApp .pl-row.h{display:none}
@@ -6813,7 +6832,7 @@ let baPlanoFiltro = 'todos', baPlanoBusca = '', baPlanoOrd = { k:'ultima_visita'
 function baPlanoBr(d){ return d ? d.slice(8,10)+'/'+d.slice(5,7) : '—'; }
 function baPlanoDias(d){ if(!d) return null; return Math.floor((Date.now() - new Date(d+'T12:00:00').getTime())/864e5); }
 function baPlanoProx(a){
-  if(!['novo','tentativa1','tentativa2','descanso'].includes(a.etapa) || !a.proxima_acao) return '—';
+  if(!['novo','tentativa1','tentativa2','descanso','adiado'].includes(a.etapa) || !a.proxima_acao) return '—';
   const h = (new Date(a.proxima_acao).getTime() - Date.now())/36e5;
   if(h <= 0) return a.etapa==='descanso' ? 'em breve' : 'na vez';
   return h < 24 ? 'hoje' : 'em ' + Math.round(h/24) + ' dias';
@@ -6844,7 +6863,10 @@ async function baPlanoCarregar(silencioso){
   const { data, error } = await sb.rpc('crm_plano_lista');
   if(baZapListMode !== 'crm') return;
   if(error || !data){ box.innerHTML = '<div class="pl-in"><div class="pl-top"><h2>Reconquista</h2><button class="pl-voltar" onclick="baZapToggleCrm()">← Conversas</button></div><div class="pl-vazio">A Reconquista é só para Admin e Vendas.</div></div>'; return; }
-  baPlanoData = data; baPlanoDesenhar();
+  baPlanoData = data;
+  const ativo = document.activeElement, editando = silencioso && ativo && box.contains(ativo) && /^(INPUT|SELECT)$/.test(ativo.tagName);
+  if(editando){ if(ativo.id === 'pl-busca') baPlanoTabela(); return; }   // quem está digitando não perde o foco; atualiza no próximo ciclo
+  baPlanoDesenhar();
 }
 function baPlanoDesenhar(){
   const box = document.getElementById('ba-zap-plano'), data = baPlanoData; if(!data) return;
@@ -6853,7 +6875,7 @@ function baPlanoDesenhar(){
   const pct = Math.min(100, Math.round((data.hoje||0)/(data.limite||7)*100));
   box.innerHTML = `<div class="pl-in">
     <div class="pl-top"><div><h2>Reconquista de clientes</h2><p>Quem passa de 15 dias sem cortar entra sozinho, todo dia. O Léo chama, oferece horário e você acompanha aqui.</p></div>
-      <div class="pl-top-r"><button class="pl-switch ${data.ativo?'on':''}" onclick="baPlanoLigar(${data.ativo?'false':'true'})"><i></i>${data.ativo?'Ligado':'Pausado'}</button><button class="pl-voltar" onclick="baZapToggleCrm()">← Conversas</button></div></div>
+      <div class="pl-top-r"><span class="pl-switch ${data.ativo?'on':''}" style="cursor:default"><i></i>${data.ativo?'Enviando':'Pausado'}</span><button class="pl-voltar" onclick="baZapToggleCrm()">← Conversas</button></div></div>
     <div class="pl-kpis">
       <div class="pl-k"><span>Na lista</span><b>${total}</b><small>clientes sem cortar há 15+ dias</small></div>
       <div class="pl-k gold"><span>Contatados</span><b>${contatados}</b><small>${total?Math.round(contatados/total*100):0}% da lista</small></div>
@@ -6861,6 +6883,7 @@ function baPlanoDesenhar(){
       <div class="pl-k ok"><span>Agendaram</span><b>${agend}</b><small>${total?Math.round(agend/total*100):0}% da lista</small></div>
       <div class="pl-k"><span>Mensagens hoje</span><b>${data.hoje||0}<small style="display:inline;font-size:.9rem;font-family:var(--font-body)"> / ${data.limite}</small></b><div class="pl-bar"><b style="width:${pct}%"></b></div><small>${data.ativo?'enviando das 9h às 19h':'pausado: nada é enviado'}</small></div>
     </div>
+    ${baPlanoEnvioHtml(data, al)}
     <div class="pl-tools"><input class="pl-busca" id="pl-busca" type="search" placeholder="Buscar por nome, telefone ou barbeiro…" value="${primeEsc(baPlanoBusca)}" oninput="baPlanoBusca=this.value;baPlanoPag=0;baPlanoTabela()">
       <div class="pl-filtros" id="pl-filtros"></div></div>
     <div id="pl-tabela"></div></div>`;
@@ -6890,10 +6913,52 @@ function baPlanoTabela(){
   </div>
   <div class="pl-pag" style="margin-top:.9rem"><span>${lista.length} cliente${lista.length===1?'':'s'} · página ${baPlanoPag+1} de ${pags}</span><span style="display:flex;gap:.5rem"><button ${baPlanoPag<=0?'disabled':''} onclick="baPlanoPag--;baPlanoTabela()">← Anterior</button><button ${baPlanoPag>=pags-1?'disabled':''} onclick="baPlanoPag++;baPlanoTabela()">Próxima →</button></span></div>`;
 }
+let baPlanoDraft = null;
+function baPlanoCfgAtual(data){ return baPlanoDraft || { limite: data.limite, ini: data.hora_ini, fim: data.hora_fim, max: data.max_hora }; }
+function baPlanoEnvioHtml(data, al){
+  const v = baPlanoCfgAtual(data);
+  const horas = (de, ate, sel) => Array.from({length: ate-de+1}, (_,i)=>de+i).map(h=>`<option value="${h}" ${h===sel?'selected':''}>${h}h</option>`).join('');
+  return `<div class="pl-env" id="pl-envio">
+    <div><h3>Envio das mensagens</h3><p>${data.ativo ? 'O Léo está chamando os clientes no ritmo abaixo. Você pode pausar a qualquer momento: o que ainda não saiu volta para a fila.' : 'Nada é enviado enquanto estiver pausado. Ajuste o ritmo ao lado e aperte Iniciar.'}</p>
+      <div class="pl-env-st ${data.ativo?'on':''}"><i></i>${data.ativo?'Enviando agora':'Pausado'} · ${data.na_fila||0} na fila</div>
+      <button class="pl-go ${data.ativo?'stop':''}" id="pl-go" onclick="baPlanoLigar(${data.ativo?'false':'true'})">${data.ativo?'⏸ Pausar envio':'▶ Iniciar envio'}</button></div>
+    <div class="pl-cfg">
+      <div><label>Mensagens por dia</label><input type="number" min="1" max="30" id="pl-c-lim" value="${v.limite}" oninput="baPlanoDraftSet()"></div>
+      <div><label>Começar às</label><select id="pl-c-ini" onchange="baPlanoDraftSet()">${horas(6,21,v.ini)}</select></div>
+      <div><label>Parar às</label><select id="pl-c-fim" onchange="baPlanoDraftSet()">${horas(7,22,v.fim)}</select></div>
+      <div><label>Máx. por hora</label><select id="pl-c-max" onchange="baPlanoDraftSet()">${[1,2,3,4,5,6].map(n=>`<option value="${n}" ${n===v.max?'selected':''}>${n}</option>`).join('')}</select></div>
+      <div class="pl-est" id="pl-est">${baPlanoEstimativa(data, al, v)}</div>
+      <button class="pl-save" id="pl-save" onclick="baPlanoSalvarCfg()">Salvar ajustes</button>
+    </div></div>`;
+}
+function baPlanoEstimativa(data, al, v){
+  const novos = al.filter(a=>a.etapa==='novo').length, dias = Math.ceil(novos / Math.max(1, v.limite));
+  const alto = v.limite > 10;
+  return `<div class="${alto?'pl-est warn':''}" style="border:none;padding:0"><b>${v.limite} por dia</b>, das <b>${v.ini}h às ${v.fim}h</b>, no máximo <b>${v.max} por hora</b>, de segunda a sábado. ${novos ? `Os <b>${novos}</b> clientes que ainda não foram chamados levam cerca de <b>${dias} dia${dias===1?'':'s'}</b> para receber o primeiro contato.` : 'Ninguém aguardando o primeiro contato agora.'}${alto ? ' <b>Atenção:</b> acima de 10 por dia aumenta o risco de o WhatsApp bloquear o número.' : ''}</div>`;
+}
+function baPlanoDraftSet(){
+  baPlanoDraft = { limite: Math.max(1, Math.min(30, parseInt(document.getElementById('pl-c-lim').value,10) || 1)), ini: +document.getElementById('pl-c-ini').value, fim: +document.getElementById('pl-c-fim').value, max: +document.getElementById('pl-c-max').value };
+  const est = document.getElementById('pl-est'); if(est && baPlanoData) est.innerHTML = baPlanoEstimativa(baPlanoData, baPlanoData.alvos||[], baPlanoDraft);
+}
+async function baPlanoSalvarCfg(){
+  baPlanoDraftSet(); const v = baPlanoDraft;
+  if(v.fim <= v.ini){ alert('O horário de parar precisa ser depois do de começar.'); return; }
+  const btn = document.getElementById('pl-save'); btn.disabled = true; btn.textContent = 'Salvando…';
+  const { error } = await sb.rpc('crm_plano_config', { p_limite: v.limite, p_ini: v.ini, p_fim: v.fim, p_max_hora: v.max });
+  baPlanoDraft = null;
+  if(error){ alert('Não consegui salvar agora.'); }
+  await baPlanoCarregar(true);
+}
 async function baPlanoLigar(on){
+  if(on){
+    const v = baPlanoCfgAtual(baPlanoData || {limite:7,hora_ini:9,hora_fim:19,max_hora:2});
+    if(baPlanoDraft) await baPlanoSalvarCfg();
+    if(!confirm('Iniciar o envio? O Léo vai começar a chamar os clientes da lista: ' + v.limite + ' por dia, das ' + v.ini + 'h às ' + v.fim + 'h.')) return;
+  }
+  const btn = document.getElementById('pl-go'); if(btn){ btn.disabled = true; btn.textContent = on ? 'Iniciando…' : 'Pausando…'; }
   const { error } = await sb.rpc('crm_plano_ligar', { p_ligar: on });
-  if(error){ alert('Não consegui mudar agora.'); return; }
-  baPlanoCarregar(true);
+  if(error){ alert('Não consegui mudar agora.'); }
+  await baPlanoCarregar(true);
 }
 async function baPlanoMarcar(id, etapa){
   if(!etapa) return;
