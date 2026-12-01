@@ -5699,6 +5699,7 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
           </div>
           <div style="display:flex;gap:.5rem;flex-wrap:wrap;margin-left:auto">
             <button class="ba-btn ghost" id="ba-zap-assume-btn" style="width:auto;max-width:none;margin:0;padding:.5rem 1rem;font-size:.68rem;display:none;white-space:nowrap;flex-shrink:0" onclick="baZapToggleAssume()">Assumir</button>
+            <button class="ba-btn ghost" id="ba-zap-mute-btn" style="width:auto;max-width:none;margin:0;padding:.5rem 1rem;font-size:.68rem;display:none;white-space:nowrap;flex-shrink:0" onclick="baZapToggleMute()" title="Contato pessoal (família, amigo): o Léo para de responder">Silenciar Léo</button>
             <button class="ba-btn ghost" id="ba-zap-encaixe-btn" style="width:auto;max-width:none;margin:0;padding:.5rem 1rem;font-size:.68rem;display:none;white-space:nowrap;flex-shrink:0" onclick="baZapToggleEncaixe()">Encaixe</button>
             <button class="ba-btn ghost" id="ba-zap-reopen-btn" style="width:auto;max-width:none;margin:0;padding:.5rem 1rem;font-size:.68rem;display:none;border-color:var(--verde-neon);color:var(--verde-neon);white-space:nowrap;flex-shrink:0" onclick="baZapReopenChat()">Reabrir conversa</button>
             <button class="ba-btn ghost" id="ba-zap-end-btn" style="width:auto;max-width:none;margin:0;padding:.5rem 1rem;font-size:.68rem;display:none;border-color:#E5574B;color:#E5574B;white-space:nowrap;flex-shrink:0" onclick="baZapEndAttendance()">Encerrar</button>
@@ -6791,9 +6792,9 @@ async function baZapResolveNames(phones){
 async function baZapResolveWaInfo(chatIds, force){
   const toFetch = [...new Set(chatIds)].filter(id=>id && (force || !(id in baZapWaInfoCache)));
   if(toFetch.length){
-    const { data } = await sb.from('whatsapp_contacts').select('chat_id,wa_name,picture_url,handoff_requested,assumed_by,assumed_at').in('chat_id', toFetch);
-    (data||[]).forEach(c=>{ baZapWaInfoCache[c.chat_id] = { name: c.wa_name, pictureUrl: c.picture_url, handoffRequested: c.handoff_requested, assumedBy: c.assumed_by, assumedAt: c.assumed_at }; });
-    toFetch.forEach(id=>{ if(!(id in baZapWaInfoCache)) baZapWaInfoCache[id] = { name:null, pictureUrl:null, handoffRequested:false, assumedBy:null, assumedAt:null }; });
+    const { data } = await sb.from('whatsapp_contacts').select('chat_id,wa_name,picture_url,handoff_requested,assumed_by,assumed_at,bot_ignorar').in('chat_id', toFetch);
+    (data||[]).forEach(c=>{ baZapWaInfoCache[c.chat_id] = { name: c.wa_name, pictureUrl: c.picture_url, handoffRequested: c.handoff_requested, assumedBy: c.assumed_by, assumedAt: c.assumed_at, ignorar: c.bot_ignorar === true }; });
+    toFetch.forEach(id=>{ if(!(id in baZapWaInfoCache)) baZapWaInfoCache[id] = { name:null, pictureUrl:null, handoffRequested:false, assumedBy:null, assumedAt:null, ignorar:false }; });
   }
 }
 function baZapTitleFor(chatId, phone){
@@ -7087,6 +7088,19 @@ function baZapUpdateAssumeBtn(chatId){
   btn.style.display = '';
   btn.textContent = assumed ? 'Devolver pro bot' : 'Assumir';
   btn.classList.toggle('active', assumed);
+  const mute = document.getElementById('ba-zap-mute-btn'), mudo = !!(info && info.ignorar);
+  mute.style.display = ''; mute.textContent = mudo ? 'Léo silenciado ✓' : 'Silenciar Léo'; mute.classList.toggle('active', mudo);
+}
+async function baZapToggleMute(){
+  if(!baZapCurrentChat) return;
+  const info = baZapWaInfoCache[baZapCurrentChat], mudo = !!(info && info.ignorar);
+  if(!mudo && !confirm('Silenciar o Léo nesta conversa? Ele para de responder esse número (bom para família e amigos). Você pode reativar quando quiser.')) return;
+  const btn = document.getElementById('ba-zap-mute-btn'); btn.disabled = true;
+  const { error } = await sb.rpc('zap_bot_ignorar', { p_chat_id: baZapCurrentChat, p_ignorar: !mudo });
+  btn.disabled = false;
+  if(error){ alert('Não foi possível mudar agora. Tenta de novo.'); return; }
+  await baZapResolveWaInfo([baZapCurrentChat], true);
+  baZapUpdateAssumeBtn(baZapCurrentChat);
 }
 async function baZapToggleAssume(){
   if(!baZapCurrentChat) return;
