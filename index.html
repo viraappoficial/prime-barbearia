@@ -4213,6 +4213,21 @@ addEventListener('resize', caApplyMode, {passive:true});
 #barberApp.desktop .ba-body>*{max-width:1180px;margin-left:auto;margin-right:auto}
 #barberApp .ba-slabel{font-size:.66rem;letter-spacing:.26em;text-transform:uppercase;color:var(--dourado);margin:1.6rem 0 .9rem}
 #barberApp .ba-slabel:first-child{margin-top:.4rem}
+#barberApp .ag-mes{background:var(--grafite-card);border:1px solid var(--dourado-dim);padding:.8rem .8rem .9rem;margin:.6rem 0 .8rem}
+#barberApp .ag-mes-head{display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-bottom:.6rem}
+#barberApp .ag-mes-head b{font-family:var(--font-display);font-size:1rem;color:var(--prata);letter-spacing:.04em}
+#barberApp .ag-mes-head button{background:none;border:1px solid var(--dourado-dim);color:var(--prata);width:2rem;height:2rem;cursor:pointer;font-size:1rem}
+#barberApp .ag-mes-grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.25rem}
+#barberApp .ag-mes-dow{font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--prata-dim);text-align:center;padding:.1rem 0}
+#barberApp .ag-mes-d{min-height:3.1rem;background:transparent;border:1px solid var(--hair);color:var(--prata);cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.15rem;padding:.2rem 0;font-family:var(--font-body)}
+#barberApp .ag-mes-d.off{opacity:.38}
+#barberApp .ag-mes-d.hoje{border-color:var(--dourado)}
+#barberApp .ag-mes-d.sel{background:var(--verde-prime);border-color:var(--verde-neon)}
+#barberApp .ag-mes-d .n{font-size:.82rem}
+#barberApp .ag-mes-d .q{font-size:.66rem;color:var(--dourado);min-height:.8rem}
+#barberApp .ag-mes-d .q.pend{color:#E5574B}
+#barberApp .ag-mes-d.vazio{visibility:hidden}
+#barberApp .ag-mes-foot{display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;margin-top:.6rem;font-size:.72rem;color:var(--prata-dim)}
 #barberApp .ba-card{background:var(--grafite-card);border:1px solid var(--dourado-dim);padding:1.3rem 1.4rem;margin-bottom:.9rem}
 /* ZAP (chat do WhatsApp) — layout de 3 colunas (Atendimento · conversa · Ficha), estilo inbox */
 /* NUNCA 'position:relative' aqui — isso desliga o position:absolute;inset:0 da .screen base,
@@ -5326,8 +5341,12 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
         <div id="ba-lembretes-wrap"></div>
         <div id="ba-waitlist-wrap"></div>
         <div id="ba-agenda-modo" style="display:none;margin:.2rem 0 .3rem"></div>
-        <div class="ba-slabel" style="margin-top:.4rem">Escolha o dia</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem;margin-top:.4rem">
+          <div class="ba-slabel" style="margin:0">Escolha o dia</div>
+          <button class="ba-btn ghost" id="ba-agenda-mes-btn" style="width:auto;max-width:none;padding:.3rem .8rem;margin:0;font-size:.7rem" onclick="baAgendaMesToggle()">📅 Ver mês</button>
+        </div>
         <div class="chips" id="ba-agenda-days"></div>
+        <div id="ba-agenda-month" style="display:none"></div>
         <div style="display:flex;align-items:center;justify-content:space-between;margin-top:.6rem;gap:.4rem;flex-wrap:wrap">
           <div class="ba-slabel" style="margin:0">Agenda do dia</div>
           <div style="display:flex;gap:.4rem" id="ba-agenda-acoes">
@@ -12620,6 +12639,7 @@ async function baAutoStartDueAppointments(){
 async function baRenderAgenda(){
   baRenderVendasPicker('ba-vendas-picker-agenda', '#ba-screen-agenda .ba-head .name');
   baAgendaModoUI();
+  if(baMesAberto) baAgendaMesRender();
   if(baAgendaModo()!=='geral') await baAutoStartDueAppointments();
   baBuildAgendaDays();
   await baBuildAgendaTimes();
@@ -13906,7 +13926,7 @@ function baAgendaModo(){
   if(baCurrentRole==='vendas') return v==='minha' ? 'minha' : 'geral';   // recepção abre na geral e pode ir para um barbeiro só
   return v==='geral' ? 'geral' : 'minha';
 }
-function baAgendaSetModo(m){ try{ localStorage.setItem('ba-agenda-modo', m); }catch(e){} baAgendaDay = null; baRenderAgenda(); }
+function baAgendaSetModo(m){ try{ localStorage.setItem('ba-agenda-modo', m); }catch(e){} baAgendaDay = null; baRenderAgenda(); if(baMesAberto) baAgendaMesRender(); }
 function baAgendaModoUI(){
   const box = document.getElementById('ba-agenda-modo'); if(!box) return;
   const vendas = baCurrentRole==='vendas';
@@ -13915,6 +13935,52 @@ function baAgendaModoUI(){
   box.style.display = 'flex';
   box.innerHTML = `<div class="ag-seg" role="group" aria-label="Qual agenda ver">${vendas ? bt('geral','Agenda geral') + bt('minha','Por barbeiro') : bt('minha','Minha agenda') + bt('geral','Agenda geral')}</div>`;
   const pk = document.getElementById('ba-vendas-picker-agenda'); if(pk) pk.style.display = (vendas && m==='geral') ? 'none' : '';   // na geral a recepção não precisa escolher barbeiro
+}
+// ── Agenda do mês: calendário com a quantidade de atendimentos de cada dia (só do barbeiro aberto; na agenda geral, de todos) ──
+let baMesAberto = false, baMesRef = null;
+function baAgendaMesToggle(){
+  baMesAberto = !baMesAberto;
+  if(baMesAberto){ const b = baAgendaDay ? new Date(baAgendaDay+'T12:00:00') : new Date(); baMesRef = new Date(b.getFullYear(), b.getMonth(), 1, 12); }
+  baAgendaMesRender();
+}
+function baAgendaMesNav(delta){ baMesRef = new Date(baMesRef.getFullYear(), baMesRef.getMonth()+delta, 1, 12); baAgendaMesRender(); }
+function baAgendaMesIr(iso){
+  baAgendaDay = iso; baMesAberto = false;
+  baAgendaMesRender(); baBuildAgendaDays(); baBuildAgendaTimes();
+  const tl = document.getElementById('ba-agenda-timeline'); if(tl && tl.scrollIntoView) tl.scrollIntoView({behavior:'smooth', block:'start'});
+}
+async function baAgendaMesRender(){
+  const box = document.getElementById('ba-agenda-month'), btn = document.getElementById('ba-agenda-mes-btn');
+  if(!box) return;
+  if(btn) btn.textContent = baMesAberto ? '✕ Fechar mês' : '📅 Ver mês';
+  if(!baMesAberto){ box.style.display = 'none'; box.innerHTML = ''; return; }
+  const geral = baAgendaModo()==='geral';
+  const ano = baMesRef.getFullYear(), mes = baMesRef.getMonth(), ultimo = new Date(ano, mes+1, 0, 12).getDate();
+  const ini = primeLocalDate(new Date(ano, mes, 1, 12)), fim = primeLocalDate(new Date(ano, mes, ultimo, 12));
+  box.style.display = 'block';
+  box.innerHTML = '<div class="ag-mes"><p style="color:var(--prata-dim);margin:0">Carregando…</p></div>';
+  let q = sb.from('appointments').select('day,status,barber_id').gte('day', ini).lte('day', fim).neq('status','cancelado').neq('status','nao_compareceu').limit(2000);
+  if(!geral){ if(!baActingBarberId){ box.innerHTML = '<div class="ag-mes"><p style="color:var(--prata-dim);margin:0">Escolha um barbeiro para ver o mês.</p></div>'; return; } q = q.eq('barber_id', baActingBarberId); }
+  const { data, error } = await q;
+  if(!baMesAberto) return;
+  if(error){ console.error('baAgendaMesRender', error); box.innerHTML = '<div class="ag-mes"><p style="color:var(--prata-dim);margin:0">Não foi possível carregar o mês agora. Tente de novo.</p></div>'; return; }
+  const porDia = {}, pendDia = {};
+  (data||[]).forEach(a=>{ porDia[a.day] = (porDia[a.day]||0)+1; if(a.status==='pendente') pendDia[a.day] = (pendDia[a.day]||0)+1; });
+  const me = geral ? null : baGetRoster().find(b=>b.id===baActingBarberId);
+  const hoje = primeLocalDate(new Date());
+  const cel = [];
+  for(let i=0;i<new Date(ano, mes, 1, 12).getDay();i++) cel.push('<div class="ag-mes-d vazio"></div>');
+  for(let d=1; d<=ultimo; d++){
+    const dt = new Date(ano, mes, d, 12), iso = primeLocalDate(dt), n = porDia[iso]||0, pd = pendDia[iso]||0;
+    const folga = me && !resolveBarberHours(me, dt.getDay());
+    cel.push(`<button type="button" class="ag-mes-d${folga?' off':''}${iso===hoje?' hoje':''}${iso===baAgendaDay?' sel':''}" onclick="baAgendaMesIr('${iso}')" title="${n} atendimento(s)${folga?' · folga':''}"><span class="n">${d}</span><span class="q${pd?' pend':''}">${n ? n+(pd?'!':'') : (folga?'·':'')}</span></button>`);
+  }
+  const total = (data||[]).length, dias = Object.keys(porDia).length, pendTot = Object.values(pendDia).reduce((s,x)=>s+x,0);
+  box.innerHTML = `<div class="ag-mes">
+    <div class="ag-mes-head"><button type="button" onclick="baAgendaMesNav(-1)" aria-label="Mês anterior">‹</button><b>${MESES_PT[mes]} ${ano}${geral?' · todos':''}</b><button type="button" onclick="baAgendaMesNav(1)" aria-label="Próximo mês">›</button></div>
+    <div class="ag-mes-grid">${['D','S','T','Q','Q','S','S'].map(x=>`<div class="ag-mes-dow">${x}</div>`).join('')}${cel.join('')}</div>
+    <div class="ag-mes-foot"><span>${total} atendimento${total===1?'':'s'} em ${dias} dia${dias===1?'':'s'}</span>${pendTot?`<span style="color:#E5574B">${pendTot} aguardando confirmação (!)</span>`:'<span>· = folga</span>'}</div>
+  </div>`;
 }
 async function baFetchPendingTodos(){
   const { data, error } = await sb.from('appointments').select('*').eq('status','pendente');
