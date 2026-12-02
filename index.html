@@ -7007,7 +7007,7 @@ async function baRenderZapList(){
   if(baZapCurrentChat && unreadByChat[baZapCurrentChat] > 0) baZapMarkRead(baZapCurrentChat);
   // Equipe fixada no topo: cada barbeiro com telefone cadastrado, tenha conversa ou não (casa pelos 8 últimos dígitos: com/sem o 9)
   const f8 = v => String(v||'').replace(/\D/g,'').slice(-8);
-  const fixados = baZapListMode === 'active' ? (typeof baRosterCache!=='undefined' ? baRosterCache : []).filter(b=>b.phone && b.isBarber!==false).map(b=>({ b, conv: data.find(c=>f8(c.contact_phone)===f8(b.phone)) || null })) : [];
+  const fixados = baZapListMode === 'active' ? (typeof baRosterCache!=='undefined' ? baRosterCache : []).filter(b=>b.phone && b.isBarber!==false).map(b=>({ b, conv: data.find(c=>f8(c.contact_phone || c.chat_id)===f8(b.phone)) || null })) : [];
   const idsFixados = new Set(fixados.filter(x=>x.conv).map(x=>x.conv.chat_id));
   const rowDe = (c, pinNome) => {
     const title = pinNome || baZapTitleFor(c.chat_id, c.contact_phone);
