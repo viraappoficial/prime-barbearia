@@ -4322,6 +4322,11 @@ addEventListener('resize', caApplyMode, {passive:true});
 #barberApp .ba-zap-doc-nm{font-size:.78rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-all}
 #barberApp .ba-zap-bubble-media{max-width:220px;border-radius:4px;display:block;margin-bottom:.3rem;cursor:pointer}
 #barberApp .ba-zap-empty{color:var(--prata-dim);font-size:.82rem;padding:1.2rem 0;text-align:center}
+#barberApp .ba-zap-pin-h{display:flex;align-items:center;gap:.45rem;padding:.65rem 1.2rem .3rem;font-size:.58rem;letter-spacing:.2em;text-transform:uppercase;color:var(--dourado)}
+#barberApp .ba-zap-pin-h::after{content:"";flex:1;height:1px;background:var(--dourado-dim)}
+#barberApp .ba-zap-row.pinned{border-left:2px solid var(--dourado);background:rgba(198,167,94,.05)}
+#barberApp .ba-zap-row.pinned .pin-tag{font-size:.55rem;letter-spacing:.14em;text-transform:uppercase;color:var(--dourado);margin-top:.15rem}
+#barberApp .ba-zap-row.stub .pv{font-style:italic}
 /* ── Reconquista (plano de ação do CRM): tela própria dentro do Zap ── */
 #barberApp .pl-screen{position:absolute;inset:0;z-index:6;background:var(--verde-noite);overflow:auto;display:none;-webkit-overflow-scrolling:touch}
 #barberApp .pl-in{max-width:1180px;margin:0 auto;padding:1.4rem 1.6rem 2.4rem;display:flex;flex-direction:column;gap:1.2rem}
@@ -6455,7 +6460,7 @@ async function baLoadRoster(){
     if(pub.error){ console.error('baLoadRoster', pub.error); return; }
     data = pub.data;
   }
-  baRosterCache = (data||[]).map(b=>({ id:b.id, name:b.name, email:b.email, role:b.role, isBarber:b.is_barber,
+  baRosterCache = (data||[]).map(b=>({ id:b.id, name:b.name, email:b.email, role:b.role, isBarber:b.is_barber, phone:b.phone||null,
     commissionPct:b.commission_pct, monthlyGoal:b.monthly_goal, hours:b.hours,
     commissionableCategories: b.commissionable_categories||{},
     bio:b.bio, experience:b.experience, specialties:b.specialties, funFact:b.fun_fact,
@@ -7000,8 +7005,12 @@ async function baRenderZapList(){
   (unreadRes.data||[]).forEach(r=>{ unreadByChat[r.chat_id] = r.unread_count; });
   // a conversa aberta nunca mostra bolinha; se chegou mensagem nela com a tela aberta, já conta como lida
   if(baZapCurrentChat && unreadByChat[baZapCurrentChat] > 0) baZapMarkRead(baZapCurrentChat);
-  list.innerHTML = data.map(c=>{
-    const title = baZapTitleFor(c.chat_id, c.contact_phone);
+  // Equipe fixada no topo: cada barbeiro com telefone cadastrado, tenha conversa ou não (casa pelos 8 últimos dígitos: com/sem o 9)
+  const f8 = v => String(v||'').replace(/\D/g,'').slice(-8);
+  const fixados = baZapListMode === 'active' ? (typeof baRosterCache!=='undefined' ? baRosterCache : []).filter(b=>b.phone && b.isBarber!==false).map(b=>({ b, conv: data.find(c=>f8(c.contact_phone)===f8(b.phone)) || null })) : [];
+  const idsFixados = new Set(fixados.filter(x=>x.conv).map(x=>x.conv.chat_id));
+  const rowDe = (c, pinNome) => {
+    const title = pinNome || baZapTitleFor(c.chat_id, c.contact_phone);
     const prefix = c.last_direction === 'outbound' ? 'Você: ' : '';
     const whenCls = c.last_status==='pending' ? 'pending' : (c.last_status==='failed'||c.last_status==='held') ? 'failed' : '';
     const whenTxt = c.last_status==='pending' ? 'enviando…' : c.last_status==='failed' ? 'falhou' : c.last_status==='held' ? 'em espera' : baZapWhen(c.last_at);
@@ -7015,13 +7024,20 @@ async function baRenderZapList(){
     const rowAction = baZapListMode === 'archived'
       ? `<button class="ba-zap-reopen-pill" title="Reabrir conversa" onclick="event.stopPropagation(); baZapUnarchiveChat('${c.chat_id}')">Reabrir</button>`
       : `<button class="ba-zap-archive-btn" title="Tirar da lista" onclick="event.stopPropagation(); baZapArchiveChat('${c.chat_id}')">✕</button>`;
-    return `<div class="ba-zap-row${c.chat_id === baZapCurrentChat ? ' active' : ''}" role="button" tabindex="0" onclick="baZapOpenChat('${c.chat_id}','${c.contact_phone||''}')">
+    return `<div class="ba-zap-row${c.chat_id === baZapCurrentChat ? ' active' : ''}${pinNome ? ' pinned' : ''}" role="button" tabindex="0" onclick="baZapOpenChat('${c.chat_id}','${c.contact_phone||''}')">
       ${baZapAvatarHtml(c.chat_id, title)}
-      <div style="min-width:0;flex:1"><div class="nm">${primeEsc(title)}</div><div class="pv">${primeEsc(prefix + c.last_body)}</div>${badge}</div>
+      <div style="min-width:0;flex:1"><div class="nm">${primeEsc(title)}</div>${pinNome ? '<div class="pin-tag">📌 Equipe</div>' : ''}<div class="pv">${primeEsc(prefix + c.last_body)}</div>${badge}</div>
       <div class="when ${whenCls}" style="display:flex;flex-direction:column;align-items:flex-end;gap:.3rem">${whenTxt}${unreadHtml}</div>
-      ${rowAction}
+      ${pinNome ? '' : rowAction}
     </div>`;
-  }).join('');
+  };
+  // barbeiro sem conversa ainda: linha fixa que abre uma conversa nova com ele
+  const stubDe = b => { const ph = String(b.phone).replace(/\D/g,''); const ch = ph + '@c.us';
+    return `<div class="ba-zap-row pinned stub${ch === baZapCurrentChat ? ' active' : ''}" role="button" tabindex="0" onclick="baZapOpenChat('${ch}','${ph}')">
+      <div class="ba-zap-avatar-ph">${primeEsc((b.name||'?').charAt(0).toUpperCase())}</div>
+      <div style="min-width:0;flex:1"><div class="nm">${primeEsc(b.name)}</div><div class="pin-tag">📌 Equipe</div><div class="pv">Sem conversa ainda · toque para escrever</div></div></div>`; };
+  const topo = fixados.length ? `<div class="ba-zap-pin-h">Equipe</div>` + fixados.map(x=>x.conv ? rowDe(x.conv, x.b.name) : stubDe(x.b)).join('') + `<div class="ba-zap-pin-h">Conversas</div>` : '';
+  list.innerHTML = topo + data.filter(c=>!idsFixados.has(c.chat_id)).map(c=>rowDe(c)).join('');
 }
 
 // estado só pra decidir qual coluna mostrar no mobile (desktop mostra lista+conversa sempre,
