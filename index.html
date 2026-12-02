@@ -7558,11 +7558,11 @@ async function baZapRenderThread(){
   if(!baZapCurrentChat) return;
   const { data, error } = await sb.from('whatsapp_messages').select('*').eq('chat_id', baZapCurrentChat).order('created_at',{ascending:false}).limit(200);
   const box = document.getElementById('ba-zap-thread-messages');
-  if(error){ box.innerHTML = '<div class="ba-zap-empty">Não foi possível carregar as mensagens.</div>'; return; }
+  if(error){ box.dataset.render=''; box.innerHTML = '<div class="ba-zap-empty">Não foi possível carregar as mensagens.</div>'; return; }
   baZapThreadMessages = (data || []).slice().reverse();   // busca as 200 MAIS NOVAS (desc) e põe em ordem de leitura: com asc+limit a conversa longa travava nas mensagens mais antigas
   const wasAtBottom = box.scrollTop + box.clientHeight >= box.scrollHeight - 40;
   let baZapLastDay = '';
-  box.innerHTML = baZapThreadMessages.map(m=>{
+  const html = baZapThreadMessages.map(m=>{
     const cls = m.direction==='outbound' ? 'out' : 'in';
     const dt = new Date(m.created_at), dayKey = primeLocalDate(dt);
     const chip = dayKey!==baZapLastDay ? `<div class="ba-zap-daychip">${baZapDayLabel(dt)}</div>` : '';
@@ -7588,6 +7588,13 @@ async function baZapRenderThread(){
       ${quote}${baZapBubbleMedia(m)}${(m.body && !(m.direction==='inbound' && m.media_kind==='file' && m.media_url))?`<span class="ba-zap-txt">${primeEsc(m.body)}</span>`:''}${status}${meta}
     </div>`;
   }).join('') || '<div class="ba-zap-empty">Nenhuma mensagem ainda.</div>';
+  // a conversa atualiza sozinha a cada 3 s: redesenhar sem mudança nenhuma cortava o áudio/vídeo no meio e fazia a tela piscar.
+  // Só mexe no HTML quando há algo novo e, se uma mídia está tocando, espera ela terminar (o próximo ciclo tenta de novo).
+  const chave = baZapCurrentChat + '|' + html;
+  if(box.dataset.render === chave) return;
+  if([...box.querySelectorAll('audio,video')].some(el=>!el.paused && !el.ended)) return;
+  box.dataset.render = chave;
+  box.innerHTML = html;
   if(wasAtBottom) box.scrollTop = box.scrollHeight;
   baZapPdfThumbs(box);
 }
@@ -7836,7 +7843,7 @@ function baZapSetup(){
   document.getElementById('ba-zap-new-form').style.display = 'none';
   document.getElementById('ba-zap-thread-title').textContent = 'Nenhum atendimento selecionado';
   document.getElementById('ba-zap-thread-sub').textContent = 'selecione uma conversa na lista';
-  document.getElementById('ba-zap-thread-messages').innerHTML = '<div class="ba-zap-empty">Selecione uma conversa à esquerda, ou comece uma nova.</div>';
+  { const tm = document.getElementById('ba-zap-thread-messages'); tm.dataset.render = ''; tm.innerHTML = '<div class="ba-zap-empty">Selecione uma conversa à esquerda, ou comece uma nova.</div>'; }
   baZapSetState('list');
   baRenderZapList();
   baZapTeardown();
