@@ -6460,7 +6460,7 @@ async function baLoadRoster(){
     if(pub.error){ console.error('baLoadRoster', pub.error); return; }
     data = pub.data;
   }
-  baRosterCache = (data||[]).map(b=>({ id:b.id, name:b.name, email:b.email, role:b.role, isBarber:b.is_barber, phone:b.phone||null,
+  baRosterCache = (data||[]).filter(b=>b.role!=='inativo').map(b=>({ id:b.id, name:b.name, email:b.email, role:b.role, isBarber:b.is_barber, phone:b.phone||null,
     commissionPct:b.commission_pct, monthlyGoal:b.monthly_goal, hours:b.hours,
     commissionableCategories: b.commissionable_categories||{},
     bio:b.bio, experience:b.experience, specialties:b.specialties, funFact:b.fun_fact,
@@ -15801,9 +15801,17 @@ async function baDeleteBarber(email){
     alert('Não é possível remover o último admin da equipe.');
     return;
   }
-  if(!confirm(`Remover ${b.name} da equipe? O histórico de vendas, clientes e agendamentos dele(a) é mantido, mas essa pessoa não vai mais conseguir fazer login.`)) return;
-  const { error } = await sb.from('barbers').delete().eq('id', b.id);
-  if(error){ alert('Não foi possível remover.'); return; }
+  if(!confirm(`Remover ${b.name} da equipe? Ele(a) perde o acesso e some da equipe e da agenda. O histórico de vendas, comissões, clientes e agendamentos é mantido.`)) return;
+  // desativa pelo banco (não dá pra apagar o cadastro: ele está ligado ao login e a todo o histórico)
+  const { data: res, error } = await sb.rpc('barbers_desativar', { p_id: b.id });
+  if(error){
+    console.error('barbers_desativar', error);
+    const m = String(error.message||'');
+    alert(m.includes('SELF') ? 'Você não pode remover a própria conta.' : m.includes('LAST_ADMIN') ? 'Não é possível remover o último admin da equipe.' : m.includes('NOT_ALLOWED') ? 'Só o Admin pode remover alguém da equipe.' : 'Não foi possível remover agora. Tente de novo.');
+    return;
+  }
+  if(res && res.futuros > 0) alert(`${b.name} foi removido(a), mas ainda tem ${res.futuros} agendamento(s) futuro(s) na agenda. Transfira ou cancele esses horários.`);
+  if(res && res.login_bloqueado === false) alert('Atenção: a pessoa saiu da equipe, mas o login dela não pôde ser bloqueado automaticamente. Avise o suporte para desativar o acesso.');
   baRosterCache = roster.filter(x=>x.email!==email);
   baEditingIndex = null;
   baRenderRoster();
