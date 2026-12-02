@@ -5332,7 +5332,7 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
           <div class="ba-slabel" style="margin:0">Agenda do dia</div>
           <div style="display:flex;gap:.4rem" id="ba-agenda-acoes">
             <button class="ba-btn ghost" id="ba-btn-bloqueio" style="width:auto;max-width:none;padding:.35rem .9rem;margin:0;font-size:.7rem" onclick="baToggleBloqueio()">🚫 Bloquear horário</button>
-            <button class="ba-btn" style="width:auto;max-width:none;padding:.35rem .9rem;margin:0;font-size:.7rem" onclick="baToggleEncaixe()">＋ Encaixe</button>
+            <button class="ba-btn" style="width:auto;max-width:none;padding:.35rem .9rem;margin:0;font-size:.7rem" onclick="baToggleEncaixe()">＋ Agendar</button>
           </div>
         </div>
         <div id="ba-bloqueio-form" style="display:none"></div>
@@ -13560,6 +13560,12 @@ function baBuildAgendaDays(){
     btn.addEventListener('click', ()=>{ baAgendaDay = iso; baBuildAgendaDays(); baBuildAgendaTimes(); });
     box.appendChild(btn);
   }
+  if(baAgendaDay && !box.querySelector('.chip.active')){   // dia fora dos 10 próximos (agendamento futuro): chip extra pra ele continuar visível
+    const d = new Date(baAgendaDay+'T12:00:00'), b = document.createElement('button');
+    b.className = 'chip active';
+    b.innerHTML = `${DIAS[d.getDay()]}<small>${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}</small>`;
+    box.appendChild(b);
+  }
 }
 
 
@@ -14598,8 +14604,7 @@ function baToggleEncaixe(){
   if(form.style.display !== 'none'){ form.style.display='none'; form.innerHTML=''; return; }
   if(!baActingBarberId){ alert('Escolha um barbeiro em "Atendendo em nome de" antes de criar um encaixe.'); return; }
   const me = baGetRoster().find(b=>b.id===baActingBarberId);
-  const h = resolveBarberHours(me, new Date(baAgendaDay+'T12:00:00').getDay());
-  if(!h){ alert('Esse barbeiro está de folga neste dia.'); return; }
+  const hojeIso = new Date(Date.now()-new Date().getTimezoneOffset()*60000).toISOString().slice(0,10);
   const svcsHtml = primeGroupedSvcHtml(s=>
     `<div class="ba-svc-chip" onclick="this.classList.toggle('selected');this.querySelector('input').checked=this.classList.contains('selected')">
       <input type="checkbox" class="ba-enc-svc" value="${s.name}">
@@ -14628,6 +14633,10 @@ function baToggleEncaixe(){
     <div class="ba-slabel" style="margin-top:.2rem">Serviço</div>
     <div class="ba-svc-grid">${svcsHtml}</div>
     <div style="display:flex;gap:.8rem;flex-wrap:wrap;margin-bottom:.6rem">
+      <div class="ba-field" style="flex:1;min-width:140px;margin:0">
+        <label>Dia (qualquer data)</label>
+        <input type="date" id="ba-enc-dia" min="${hojeIso}" value="${baAgendaDay >= hojeIso ? baAgendaDay : hojeIso}" style="width:100%">
+      </div>
       <div class="ba-field" style="flex:1;min-width:100px;margin:0">
         <label>Horário</label>
         <input type="time" id="ba-enc-time" style="width:100%">
@@ -14750,10 +14759,12 @@ async function baSaveEncaixe(){
   const dur = parseInt(document.getElementById('ba-enc-dur').value)||45;
   const notify = document.getElementById('ba-enc-notify').checked;
   const notes = document.getElementById('ba-enc-notes').value.trim() || null;
-  const d = new Date(baAgendaDay+'T12:00:00');
+  const dia = (document.getElementById('ba-enc-dia')||{}).value || baAgendaDay;
+  if(!/^\d{4}-\d{2}-\d{2}$/.test(dia)) return fail('Escolha o dia do agendamento.');
+  const d = new Date(dia+'T12:00:00');
   const dayLabel = `${DIAS[d.getDay()]} ${String(d.getDate()).padStart(2,'0')}/${String(d.getMonth()+1).padStart(2,'0')}`;
   const appt = await primeCreateAppointment({
-    services: svcs, day: baAgendaDay, dayLabel: dayLabel, time: time, duration: dur, notes,
+    services: svcs, day: dia, dayLabel: dayLabel, time: time, duration: dur, notes,
     name: baEncSelectedClient.name, clientId: baEncSelectedClient.id, clientEmail: baEncSelectedClient.email || null,
     barberId: baActingBarberId, status: 'confirmado', isEncaixe: true
   });
@@ -14765,6 +14776,7 @@ async function baSaveEncaixe(){
   baEncSelectedClient = null;
   document.getElementById('ba-encaixe-form').style.display='none';
   document.getElementById('ba-encaixe-form').innerHTML='';
+  baAgendaDay = dia;   // abre a agenda no dia marcado, mesmo fora dos chips
   baRenderAgenda();
   } finally {
     if(btn){ btn.disabled = false; btn.classList.remove('btn-loading'); }
