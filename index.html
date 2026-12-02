@@ -10734,7 +10734,8 @@ const CS_ERR = {
   NOT_FOUND: 'Essa venda não está mais no caixa aberto (talvez já tenha sido estornada).',
   FIADO_PAGO: 'Essa venda foi a prazo e o fiado já foi pago, então não dá pra estornar por aqui.',
   BAD_REASON: 'Informe o motivo do estorno.',
-  NOT_STAFF: 'Sua sessão expirou. Entre de novo.'
+  NOT_STAFF: 'Sua sessão expirou. Entre de novo.',
+  NOT_CONCLUIDO: 'Esse atendimento não está mais finalizado.'
 };
 function csErrMsg(err){
   const m = String((err && err.message) || '');
@@ -12831,6 +12832,23 @@ async function baUndoIniciarAtendimento(apptId){
   baBuildAgendaTimes();
 }
 
+// ── Estorno de atendimento finalizado por engano: precisa de um admin (login+senha), cancela a venda no caixa aberto e
+// devolve o horário para "confirmado" (dá pra iniciar e finalizar de novo do jeito certo) ──
+async function baEstornarAtendimento(apptId){
+  const ap = await primeFetchAppointmentById(apptId);
+  if(!ap || ap.status!=='concluido'){ alert('Esse atendimento não está finalizado.'); return; }
+  if(!confirm(`Estornar o atendimento de ${ap.name||'Cliente'} (${ap.time})?\n\nA venda lançada é cancelada (se o pagamento foi em dinheiro, ele sai do caixa) e o horário volta para "Confirmado". Precisa da confirmação de um admin e do caixa aberto.`)) return;
+  baOpenAdminGate(async (adminId, adminClient)=>{
+    try{
+      // tudo num passo só no banco (cancela a venda no caixa aberto e volta o horário para "Confirmado", sem mandar aviso a ninguém)
+      const { data, error } = await adminClient.rpc('atendimento_estornar', { p_appointment_id: apptId });
+      if(error){ console.error('atendimento_estornar', error); alert(csErrMsg(error)); return; }
+      alert(data && data.vendas ? 'Estornado. A venda foi cancelada e o horário voltou para "Confirmado".' : 'Não achei venda ligada a esse atendimento: só voltei o horário para "Confirmado". Se houve cobrança lançada, estorne pelo Caixa.');
+    } catch(e){ console.error('baEstornarAtendimento', e); alert('Não foi possível estornar agora. Tente de novo.'); }
+    baBuildAgendaTimes();
+  }, { subtitle:'Pra estornar esse atendimento, peça pra um admin confirmar com o login dele.', confirmLabel:'Confirmar estorno', danger:true });
+}
+
 let baCarrinhoApptId = null;
 async function baOpenCarrinho(apptId){
   const appt = await primeFetchAppointmentById(apptId);
@@ -13898,6 +13916,7 @@ function baApptCardParts(a){
       const statusBtn = st==='pendente' ? `<button class="ba-mini-btn primary" onclick="baAcceptAppt(${a.id})">Aceitar</button>`
         : emAndamento ? `<button class="ba-mini-btn amber" onclick="baPdvAbrirDoAgendamento(${a.id})">Abrir carrinho</button>`
         : st==='confirmado' ? `<button class="ba-mini-btn primary" onclick="baIniciarAtendimento(${a.id})">Iniciar</button>`
+        : st==='concluido' ? `<button class="ba-mini-btn danger" onclick="baEstornarAtendimento(${a.id})" title="Desfaz o atendimento finalizado por engano">↩ Estornar</button>`
         : '';
       const canManage = (st==='pendente' || st==='confirmado') && !emAndamento;
       const chamar = (a.clientPhone && (st==='pendente' || st==='confirmado')) ? `<button class="ba-mini-btn ghost" onclick="baChamarCliente(${a.id})">Chamar cliente</button>` : '';
