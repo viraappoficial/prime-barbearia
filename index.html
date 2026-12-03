@@ -1492,17 +1492,19 @@ function primeWizardBarber(){
   return roster.find(b=>b.id===state.barberId) || null;
 }
 // Janela do agendamento (agenda_config), dias com pagamento antecipado (payment_rules) e interruptor do Pix online
-let primeAgendaCfg = { horizon:30, openUntil:null, openLabel:null, rules:[], pix:false, loaded:false };
+let primeAgendaCfg = { horizon:30, openUntil:null, openLabel:null, rules:[], pix:false, closed:{}, loaded:false };
 async function primeLoadAgendaCfg(){
   if(primeAgendaCfg.loaded) return;
   try{
-    const [c, r, st] = await Promise.all([
+    const [c, r, st, cl] = await Promise.all([
       sb.from('agenda_config').select('horizon_days,open_until,open_label').maybeSingle(),
       sb.from('payment_rules').select('label,start_day,end_day').eq('active', true),
-      sb.from('payment_settings').select('online_pix_enabled').maybeSingle()
+      sb.from('payment_settings').select('online_pix_enabled').maybeSingle(),
+      sb.from('shop_closed_days').select('day,reason')   // dias em que a barbearia fecha (feriado): o dia nem aparece pra marcar
     ]);
+    const closed = {}; ((cl && cl.data) || []).forEach(x=>{ closed[x.day] = x.reason || 'Fechado'; });
     primeAgendaCfg = { horizon: (c.data && c.data.horizon_days) || 30, openUntil: (c.data && c.data.open_until) || null, openLabel: (c.data && c.data.open_label) || null,
-      rules: (r.data||[]).map(x=>({label:x.label, start:x.start_day, end:x.end_day})), pix: !!(st.data && st.data.online_pix_enabled), loaded:true };
+      rules: (r.data||[]).map(x=>({label:x.label, start:x.start_day, end:x.end_day})), pix: !!(st.data && st.data.online_pix_enabled), closed, loaded:true };
     if(typeof buildDays==='function') buildDays();
   }catch(e){ console.error('agenda_config', e); }
 }
@@ -1527,10 +1529,11 @@ function buildDays(){
   let temPag = false;
   for(let d=1; d<=diasMes; d++){
     const iso = `${y}-${pad(m)}-${pad(d)}`, dow = new Date(y,m-1,d).getDay();
-    const ok = iso>=hoje && iso<=max && !!HORARIOS[dow] && !(barber && !resolveBarberHours(barber, dow));
+    const fechado = primeAgendaCfg.closed && primeAgendaCfg.closed[iso];
+    const ok = iso>=hoje && iso<=max && !fechado && !!HORARIOS[dow] && !(barber && !resolveBarberHours(barber, dow));
     const pag = primeDiaExigePagamento(iso); if(pag && ok) temPag = true;
     if(ok) h += `<button type="button" class="chip cal-d${pag?' pay':''}${state.day===iso?' active':''}" data-iso="${iso}" data-label="${DIAS[dow]} ${pad(d)}/${pad(m)}">${d}</button>`;
-    else h += `<button type="button" class="cal-d off" disabled tabindex="-1">${d}</button>`;
+    else h += `<button type="button" class="cal-d off" disabled tabindex="-1"${fechado?` title="${String(fechado).replace(/"/g,'&quot;')}"`:''}>${d}</button>`;
   }
   h += '</div>' + (temPag ? '<div class="cal-leg"><i></i>Pagamento antecipado neste período</div>' : '') + `<div class="cal-leg" style="margin-top:.4rem">Agenda aberta até ${max.slice(8)}/${max.slice(5,7)}</div>`;
   box.innerHTML = h;
