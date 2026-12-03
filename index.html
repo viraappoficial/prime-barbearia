@@ -4357,6 +4357,22 @@ addEventListener('resize', caApplyMode, {passive:true});
 #barberApp .ba-zap-doc-row{display:flex;align-items:center;gap:.5rem;padding:.5rem .6rem}
 #barberApp .ba-zap-doc-ic{flex:none;font-size:.62rem;font-weight:700;letter-spacing:.04em;color:#fff;border-radius:4px;padding:.25rem .35rem}
 #barberApp .ba-zap-doc-nm{font-size:.78rem;line-height:1.25;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-all}
+/* player de áudio no estilo do WhatsApp: play, ondas que enchem conforme toca, arrastar pra avançar/voltar, velocidade 1x/1.5x/2x */
+#barberApp .wa-aud{display:flex;align-items:center;gap:.55rem;width:min(260px,72vw);margin-bottom:.25rem;user-select:none;-webkit-user-select:none}
+#barberApp .wa-play{flex:none;width:2.3rem;height:2.3rem;border-radius:50%;border:none;background:var(--dourado);color:var(--verde-noite);cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0}
+#barberApp .wa-play svg{width:1rem;height:1rem;fill:currentColor}
+#barberApp .wa-play .ic-pause{display:none}
+#barberApp .wa-aud.on .wa-play .ic-play{display:none}
+#barberApp .wa-aud.on .wa-play .ic-pause{display:block}
+#barberApp .wa-mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:.2rem}
+#barberApp .wa-track{position:relative;height:1.7rem;display:flex;align-items:center;cursor:pointer;touch-action:none}
+#barberApp .wa-bars{flex:1;display:flex;align-items:center;gap:2px;height:100%;pointer-events:none}
+#barberApp .wa-bars i{flex:1;min-width:2px;border-radius:2px;background:rgba(237,237,232,.32);transition:background .12s}
+#barberApp .wa-bars i.p{background:var(--dourado)}
+#barberApp .wa-knob{position:absolute;top:50%;width:.8rem;height:.8rem;margin:-.4rem 0 0 -.4rem;border-radius:50%;background:var(--dourado);box-shadow:0 0 0 2px var(--verde-noite);left:0;pointer-events:none}
+#barberApp .wa-time{font-size:.68rem;color:var(--prata-dim);font-variant-numeric:tabular-nums}
+#barberApp .wa-speed{flex:none;border:1px solid var(--dourado-dim);background:transparent;color:var(--prata);font-size:.68rem;border-radius:99px;padding:.2rem .5rem;cursor:pointer;display:none}
+#barberApp .wa-aud.on .wa-speed,#barberApp .wa-aud.tocou .wa-speed{display:block}
 #barberApp .ba-zap-bubble-media{max-width:220px;border-radius:4px;display:block;margin-bottom:.3rem;cursor:pointer}
 #barberApp .ba-zap-empty{color:var(--prata-dim);font-size:.82rem;padding:1.2rem 0;text-align:center}
 #barberApp .ba-zap-pin-h{display:flex;align-items:center;gap:.45rem;padding:.65rem 1.2rem .3rem;font-size:.58rem;letter-spacing:.2em;text-transform:uppercase;color:var(--dourado)}
@@ -7541,10 +7557,72 @@ function baZapMessagePreview(m){
   if(m.media_kind) return '📎 Arquivo';
   return '';
 }
+// ── player de áudio estilo WhatsApp ──
+function baWaBars(seed, n){
+  let h = 2166136261; for(const c of String(seed)){ h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
+  const out = []; let prev = .5;
+  for(let i=0;i<n;i++){ h ^= h << 13; h ^= h >>> 17; h ^= h << 5; const r = ((h>>>0)%1000)/1000; prev = Math.max(.18, Math.min(1, prev*.45 + r*.62)); out.push(Math.round(prev*100)); }
+  return out;
+}
+function baWaFmt(t){ if(!isFinite(t) || t<0) t = 0; t = Math.round(t); return Math.floor(t/60)+':'+String(t%60).padStart(2,'0'); }
+function baWaAudioHtml(m){
+  const bars = baWaBars(m.id||m.media_url, 38).map(v=>`<i style="height:${v}%"></i>`).join('');
+  return `<div class="wa-aud" data-src="${primeEsc(m.media_url)}">
+    <button type="button" class="wa-play" aria-label="Tocar áudio" onclick="baWaToggle(this)"><svg class="ic-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg><svg class="ic-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zm8 0h4v14h-4z"/></svg></button>
+    <div class="wa-mid"><div class="wa-track" onpointerdown="baWaSeekStart(event,this)"><div class="wa-bars">${bars}</div><div class="wa-knob"></div></div><span class="wa-time">0:00</span></div>
+    <button type="button" class="wa-speed" onclick="baWaSpeed(this)" aria-label="Velocidade">1x</button>
+    <audio preload="metadata" src="${primeEsc(m.media_url)}" style="display:none" onloadedmetadata="baWaInit(this)"></audio>
+  </div>`;
+}
+let baWaAtual = null;
+function baWaInit(au){ const root = au.closest('.wa-aud'); if(root){ baWaWire(root); baWaPaint(root); } }
+function baWaEls(root){ return { au: root.querySelector('audio'), bars: [...root.querySelectorAll('.wa-bars i')], knob: root.querySelector('.wa-knob'), time: root.querySelector('.wa-time') }; }
+function baWaPaint(root){
+  const { au, bars, knob, time } = baWaEls(root);
+  const dur = isFinite(au.duration) && au.duration>0 ? au.duration : 0;
+  const frac = dur ? Math.min(1, au.currentTime/dur) : 0;
+  const upto = Math.round(frac*bars.length);
+  bars.forEach((b,i)=>b.classList.toggle('p', i<upto));
+  knob.style.left = (frac*100)+'%';
+  time.textContent = (au.currentTime>0 || !au.paused) ? baWaFmt(au.currentTime)+(dur?' / '+baWaFmt(dur):'') : (dur ? baWaFmt(dur) : '0:00');
+}
+function baWaWire(root){
+  if(root._wa) return; root._wa = true;
+  const au = root.querySelector('audio');
+  au.addEventListener('timeupdate', ()=>baWaPaint(root));
+  au.addEventListener('loadedmetadata', ()=>baWaPaint(root));
+  au.addEventListener('durationchange', ()=>baWaPaint(root));
+  au.addEventListener('ended', ()=>{ root.classList.remove('on'); au.currentTime = 0; baWaPaint(root); });
+  au.addEventListener('pause', ()=>root.classList.remove('on'));
+  au.addEventListener('play', ()=>root.classList.add('on','tocou'));
+}
+function baWaToggle(btn){
+  const root = btn.closest('.wa-aud'); baWaWire(root);
+  const au = root.querySelector('audio');
+  if(au.paused){
+    if(baWaAtual && baWaAtual!==au) baWaAtual.pause();   // um áudio de cada vez
+    baWaAtual = au; au.play().catch(e=>console.error('áudio', e));
+  } else au.pause();
+}
+function baWaSpeed(btn){
+  const root = btn.closest('.wa-aud'), au = root.querySelector('audio');
+  const ciclo = [1, 1.5, 2], i = (ciclo.indexOf(au.playbackRate)+1) % ciclo.length;
+  au.playbackRate = ciclo[i]; btn.textContent = (ciclo[i]===1.5 ? '1.5' : ciclo[i])+'x';
+}
+// clicar ou arrastar nas ondas avança/volta o áudio
+function baWaSeekStart(ev, track){
+  const root = track.closest('.wa-aud'); baWaWire(root);
+  const au = root.querySelector('audio');
+  const ir = e=>{ const r = track.getBoundingClientRect(); const f = Math.max(0, Math.min(1, (e.clientX-r.left)/r.width)); if(isFinite(au.duration) && au.duration>0){ au.currentTime = f*au.duration; baWaPaint(root); } };
+  ir(ev);
+  try{ track.setPointerCapture(ev.pointerId); }catch(e){}
+  const mv = e=>ir(e), up = ()=>{ track.removeEventListener('pointermove', mv); track.removeEventListener('pointerup', up); track.removeEventListener('pointercancel', up); };
+  track.addEventListener('pointermove', mv); track.addEventListener('pointerup', up); track.addEventListener('pointercancel', up);
+}
 function baZapBubbleMedia(m){
   if(!m.media_kind || !m.media_url) return '';
   if(m.media_kind==='image') return `<a href="${primeEsc(m.media_url)}" target="_blank" rel="noopener"><img class="ba-zap-bubble-media" src="${primeEsc(m.media_url)}" loading="lazy"></a>`;
-  if(m.media_kind==='audio') return `<audio controls style="max-width:220px;display:block;margin-bottom:.3rem"><source src="${primeEsc(m.media_url)}" type="${primeEsc(m.media_mimetype||'')}"></audio>`;
+  if(m.media_kind==='audio') return baWaAudioHtml(m);
   if(m.media_kind==='video') return `<video controls style="max-width:220px;border-radius:4px;display:block;margin-bottom:.3rem"><source src="${primeEsc(m.media_url)}" type="${primeEsc(m.media_mimetype||'')}"></video>`;
   return baZapDocCard(m);
 }
