@@ -1390,6 +1390,7 @@ document.getElementById('wService').addEventListener('click',e=>{
   state.services = [...document.querySelectorAll('#wService .chip.active')].map(x=>x.dataset.v);
   state.couponCode = null; state.discountPrice = null;
   const cm = document.getElementById('wCouponMsg'); if(cm) cm.textContent = '';
+  if(primePromoAtiva()){ const at = (typeof primeGetBarberRoster==='function' ? primeGetBarberRoster() : []).find(b=>b.id===state.barberId); if(at && !primeBarbeiroAceitaPromo(at)){ state.barber = null; state.barberId = null; state.day = null; state.dayLabel = null; state.time = null; } }
   render();
 });
 let wServiceCat = 'servico';
@@ -1470,6 +1471,11 @@ document.getElementById('wCouponApply').addEventListener('click', async ()=>{
   if(!coupon){ state.couponCode=null; state.discountPrice=null; msgEl.textContent='Cupom inválido.'; msgEl.style.color='var(--erro)'; render(); return; }
   const applied = primeApplyCoupon(coupon, state.services);
   if(applied===null){ state.couponCode=null; state.discountPrice=null; msgEl.textContent='Esse cupom não vale pro serviço escolhido.'; msgEl.style.color='var(--erro)'; render(); return; }
+  const barbAtual = (typeof primeGetBarberRoster==='function' ? primeGetBarberRoster() : []).find(b=>b.id===state.barberId);
+  if(barbAtual && !primeBarbeiroAceitaPromo(barbAtual)){
+    state.couponCode=null; state.discountPrice=null;
+    msgEl.textContent = `Esse cupom vale só com ${primeNomesPromo()}. Volte e escolha um deles.`; msgEl.style.color='var(--erro)'; render(); return;
+  }
   state.couponCode = coupon.code; state.discountPrice = applied;
   msgEl.textContent = `Cupom aplicado! Novo valor: R$ ${applied.toFixed(2).replace('.',',')}`;
   msgEl.style.color = 'var(--verde-neon)';
@@ -1736,6 +1742,14 @@ async function baJoinWaitlist(){
   baRenderWaitlistCTA(true);
 }
 
+// Cupom e "Primeiro corte" só valem com os barbeiros marcados como aceita_promocao (hoje: Miguel e Caio). A trava de verdade está no banco
+// (gatilho appointments_promo_guard); aqui a tela só esconde o que não vale, pra ninguém escolher e levar erro no fim.
+function primePromoAtiva(){ return !!state.couponCode || (state.services||[]).some(n=>/^primeiro corte$/i.test(String(n).trim())); }
+function primeBarbeiroAceitaPromo(b){ return !b || b.aceitaPromo!==false; }
+function primeNomesPromo(){
+  const n = (typeof primeGetBarberRoster==='function' ? primeGetBarberRoster() : []).filter(primeBarbeiroAceitaPromo).map(b=>String(b.name).split(' ')[0]);
+  return n.length>1 ? n.slice(0,-1).join(', ')+' ou '+n[n.length-1] : (n[0]||'outro barbeiro');
+}
 async function renderBarberStep(){
   const area = document.getElementById('wBarberArea');
   if(!area) return;
@@ -1749,6 +1763,12 @@ async function renderBarberStep(){
   if(planoB){
     available = [planoB]; state.barberIntroAnswered = 'detailed';
     if(state.barberId!==planoB.id){ state.barber = planoB.name; state.barberId = planoB.id; state.day = null; state.dayLabel = null; state.time = null; }
+  }
+  const promo = primePromoAtiva();
+  if(promo){   // cupom / Primeiro corte: só os barbeiros que aceitam
+    available = available.filter(primeBarbeiroAceitaPromo);
+    const atual = (typeof primeGetBarberRoster==='function' ? primeGetBarberRoster() : []).find(b=>b.id===state.barberId);
+    if(atual && !primeBarbeiroAceitaPromo(atual)){ state.barber = null; state.barberId = null; state.day = null; state.dayLabel = null; state.time = null; }
   }
   const nomeAttr = n => n.replace(/"/g,'&quot;');
 
@@ -1771,11 +1791,12 @@ async function renderBarberStep(){
     area.innerHTML = '<p style="color:var(--prata-dim);text-align:center;padding:1rem 0">Nenhum barbeiro disponível no momento.</p>';
     return;
   }
+  const avisoPromo = promo ? `<p style="color:var(--dourado);font-size:.82rem;text-align:center;margin:0 0 .8rem">O Primeiro corte e os cupons valem com ${primeNomesPromo()}.</p>` : '';
 
   const detailed = state.barberIntroAnswered==='detailed';
   const anyActive = state.barberId==='any';
   if(detailed){
-    area.innerHTML = `<div class="wbarber-list">${available.map(b=>{
+    area.innerHTML = avisoPromo + `<div class="wbarber-list">${available.map(b=>{
       const p = barberDemoProfile(b.name);
       const isFav = b.name===favorite;
       return `<div class="wbarber-card${state.barberId===b.id?' active':''}" data-name="${nomeAttr(b.name)}" data-id="${b.id}">
@@ -1786,7 +1807,7 @@ async function renderBarberStep(){
     }).join('')}
       ${planoB ? '' : `<div class="wbarber-card${anyActive?' active':''}" data-name="Sem preferência" data-id="any"><div class="wbarber-info"><h4>Sem preferência</h4><p>O primeiro barbeiro livre no horário que você escolher</p></div></div>`}</div>${planoB ? `<p class="w-plano-note">Com o plano, o atendimento é com o barbeiro do seu plano. Para marcar com outro barbeiro, <a href="https://wa.me/${WHATSAPP}" target="_blank" rel="noopener">fale com a gente no WhatsApp</a>.</p>` : ''}`;
   } else {
-    area.innerHTML = `<div class="chips">${available.map(b=>
+    area.innerHTML = avisoPromo + `<div class="chips">${available.map(b=>
       `<button class="chip${state.barberId===b.id?' active':''}" data-name="${nomeAttr(b.name)}" data-id="${b.id}">${b.name===favorite?'<span class="wbarber-chip-star">★</span>':''}${b.name}</button>`
     ).join('')}<button class="chip${anyActive?' active':''}" data-name="Sem preferência" data-id="any">Sem preferência</button></div>`;
   }
@@ -1813,7 +1834,7 @@ async function primeAssignBarber(){
   const t = primeHhmmToMin(state.time);
   const weekday = new Date(state.day+'T12:00:00').getDay();
   const dur = primeDuracaoServicos(state.services);
-  const livres = roster.filter(b=> primeBarbeiroLivreEm(b, weekday, t, dur, primeOcupadosDoBarbeiro(b, appts, blocks)))
+  const livres = roster.filter(b=> (!primePromoAtiva() || primeBarbeiroAceitaPromo(b)) && primeBarbeiroLivreEm(b, weekday, t, dur, primeOcupadosDoBarbeiro(b, appts, blocks)))
     .sort((a,b)=> (b.name===fav) - (a.name===fav));
   if(!livres.length) return false;
   state.barber = livres[0].name; state.barberId = livres[0].id;
@@ -2782,6 +2803,7 @@ async function primeUpdateAppointment(id, patch){
   return primeApptFromRow(data);
 }
 function primeApptErrorMessage(){
+  if(String(primeLastApptErrorCode||'').includes('PROMO_BARBER')) return `Cupom e Primeiro corte só valem com ${primeNomesPromo()}. Escolha um deles.`;
   return (primeLastApptErrorCode === 'SLOT_BLOCKED' || primeLastApptErrorCode === 'SLOT_TAKEN')
     ? 'Esse horário acabou de ser ocupado. Escolha outro.'
     : 'Não foi possível salvar. Tente de novo.';
@@ -6483,7 +6505,7 @@ async function baLoadRoster(){
     commissionPct:b.commission_pct, monthlyGoal:b.monthly_goal, hours:b.hours,
     commissionableCategories: b.commissionable_categories||{},
     bio:b.bio, experience:b.experience, specialties:b.specialties, funFact:b.fun_fact,
-    instagramHandle:b.instagram_handle, photoUrl:b.photo_url }));
+    instagramHandle:b.instagram_handle, photoUrl:b.photo_url, aceitaPromo: b.aceita_promocao!==false }));
   renderTeamSection();
   renderHeroHoje();
 }
@@ -14344,7 +14366,8 @@ async function baAlterarLoadBarbers(){
     let why = null;
     if(b.id!==ap.barberId){
       const h = resolveBarberHours(b, wd);
-      if(!h) why = 'de folga nesse dia';
+      if((ap.couponCode || (ap.services||[]).some(n=>/^primeiro corte$/i.test(String(n).trim()))) && !primeBarbeiroAceitaPromo(b)) why = 'cupom e Primeiro corte só com '+primeNomesPromo();
+      else if(!h) why = 'de folga nesse dia';
       else if(t < primeHhmmToMin(h[0]) || t+SLOT_MIN > primeHhmmToMin(h[1])) why = 'fora do expediente nesse horário';
       else if(busy.has(b.id)) why = 'já tem agendamento nesse horário';
       else if(blocked.has(b.id)) why = 'agenda bloqueada nesse horário';
@@ -14408,6 +14431,7 @@ function baAlterarRpcMsg(code){
     NOT_ALLOWED:'Você não tem permissão pra transferir esse agendamento.',
     BAD_STATUS:'Só dá pra alterar agendamento pendente ou confirmado.',
     BAD_BARBER:'Esse profissional não atende clientes.',
+    PROMO_BARBER:'Cupom e Primeiro corte só valem com os barbeiros que aceitam a promoção (veja a lista na tela).',
     NOT_FOUND:'Agendamento não encontrado.'
   };
   const k = Object.keys(m).find(x=>String(code).includes(x));
@@ -14860,7 +14884,7 @@ async function baSaveEncaixe(){
     name: baEncSelectedClient.name, clientId: baEncSelectedClient.id, clientEmail: baEncSelectedClient.email || null,
     barberId: baActingBarberId, status: 'confirmado', isEncaixe: true
   });
-  if(!appt){ fail('Não foi possível salvar o encaixe. Tente de novo.'); return; }
+  if(!appt){ fail(String(primeLastApptErrorCode||'').includes('PROMO_BARBER') ? primeApptErrorMessage() : 'Não foi possível salvar o encaixe. Tente de novo.'); return; }
   if(notify && baEncSelectedClient.id){
     await primeAddNotif({forRole:'client', recipientClientId:baEncSelectedClient.id, type:'encaixe', apptId:appt.id,
       text:`${baCurrentBarber} encaixou você na agenda: ${svcs.join(' + ')} — ${dayLabel} às ${time}`});
