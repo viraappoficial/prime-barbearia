@@ -13396,6 +13396,8 @@ async function baFinalizarCarrinho(){
     await baFetchProducts(); // refresh do cache pós-decremento
 
     await sb.from('cart_items').delete().eq('appointment_id', baCarrinhoApptId);
+    const fechado = await primeUpdateAppointment(appt.id, {status:'concluido'});
+    if(!fechado) alert('A venda foi gravada, mas o horário na agenda não ficou como concluído. Marque como concluído na Agenda.');
     if(appt.clientId) await primeCheckBrindeNotify(baActingBarberId, appt.clientId, appt.name);
 
     const finishedId = baCarrinhoApptId;
@@ -15424,6 +15426,27 @@ async function baPdvPuxarAgenda(id){
   await baPdvAbrirDoAgendamento(id);
 }
 
+// venda fechada no Atendimento sem ter puxado da agenda: acha o horário marcado desse cliente com esse
+// barbeiro no mesmo dia (pendente ou confirmado), pra concluir ele em vez de criar outro atendimento.
+// Com dois horários do mesmo cliente no dia, fica o mais perto da hora de início da venda.
+function baPdvMin(hm){ const m = /^(\d{1,2}):(\d{2})/.exec(String(hm||'')); return m ? (+m[1])*60 + (+m[2]) : null; }
+async function baPdvAcharAgendamentoDoDia(barberId, day, client, horaRef){
+  if(!barberId || !day || !client) return null;
+  const { data, error } = await sb.from('appointments').select('*').eq('barber_id', barberId).eq('day', day).in('status',['pendente','confirmado']);
+  if(error){ console.error('baPdvAcharAgendamentoDoDia', error); return null; }
+  const tel = client.phone ? baPdvLocalPhone(client.phone) : '';
+  const nome = String(client.name||'').trim().toLowerCase();
+  const doCliente = (data||[]).map(primeApptFromRow).filter(a=>{
+    if(client.id && a.clientId) return a.clientId===client.id;          // os dois com conta: só a mesma conta
+    const telA = a.clientPhone ? baPdvLocalPhone(a.clientPhone) : '';
+    if(tel.length>=10 && telA.length>=10) return telA===tel;             // os dois com telefone: só o mesmo telefone
+    return !!nome && String(a.name||'').trim().toLowerCase()===nome;      // sem conta nem telefone pra comparar: pelo nome
+  });
+  if(!doCliente.length) return null;
+  const ref = baPdvMin(horaRef);
+  const dist = a=>{ const m = baPdvMin(a.time); return (m==null || ref==null) ? 9999 : Math.abs(m-ref); };
+  return doCliente.sort((a,b)=>dist(a)-dist(b))[0];
+}
 async function baPdvPrepagoDoAgendamento(apptId){
   try{
     let { data, error } = await sb.rpc('pagamento_online_do_agendamento', { p_appt: apptId });
@@ -15512,17 +15535,20 @@ async function baAtRegistrar(){
     const svcCobrados = svcItems.filter((it,k)=>svcLinhas[k].cobrar>0);
     const notes = baPdvEl('at-notes').value.trim() || null;
 
-    // serviço pra cliente com conta vira também um agendamento já concluído (histórico/fidelidade/Zap do cliente)
-    let retroApptId = null;
-    if(p.apptId) retroApptId = p.apptId;   // veio da agenda (Abrir carrinho): o agendamento já existe, só conclui no fim
-    else if(svcs.length && c.id){
-      const d = new Date(p.date+'T12:00:00');
-      const dayLabel = `${DIAS[d.getDay()]} ${baPdvPad(d.getDate())}/${baPdvPad(d.getMonth()+1)}`;
-      const appt = await primeCreateAppointment({
-        services: svcs, day: p.date, dayLabel, time: p.start, duration: dur, notes,
-        name: c.name, clientId: c.id, clientEmail: c.email || null, barberId: p.barberId, status: 'concluido'
-      });
-      if(appt) retroApptId = appt.id;
+    // o atendimento fechado no caixa conclui o horário que já está na agenda; nunca cria um segundo.
+    // Sem horário na agenda, serviço pra cliente com conta vira um agendamento já concluído (histórico/fidelidade/Zap),
+    // criado só depois que o pagamento foi gravado (dentro do finalizar), pra não sobrar atendimento sem venda.
+    let retroApptId = null, apptConcluir = null, apptNovo = null;
+    if(p.apptId){ retroApptId = apptConcluir = p.apptId; }   // veio da agenda: o agendamento já existe, só conclui no fim
+    else if(svcs.length){
+      const achado = await baPdvAcharAgendamentoDoDia(p.barberId, p.date, c, p.start);
+      if(achado) retroApptId = apptConcluir = achado.id;     // não puxou da agenda, mas o cliente tinha horário marcado hoje
+      else if(c.id){
+        const d = new Date(p.date+'T12:00:00');
+        const dayLabel = `${DIAS[d.getDay()]} ${baPdvPad(d.getDate())}/${baPdvPad(d.getMonth()+1)}`;
+        apptNovo = { services: svcs, day: p.date, dayLabel, time: p.start, duration: dur, notes,
+          name: c.name, clientId: c.id, clientEmail: c.email || null, barberId: p.barberId, status: 'concluido' };
+      }
     }
     const products = baGetProducts();
     const notaId = primeNextId();
@@ -15537,6 +15563,11 @@ async function baAtRegistrar(){
     const totalAt = baPdvR2(rows.reduce((s,r)=>s+r.value,0) + (planoItem ? planoItem.price : 0));
     const linkedClientId = c.id || null;
     const finalizar = async ()=>{
+      if(apptNovo){
+        const novo = apptNovo; apptNovo = null;   // uma vez só
+        const appt = await primeCreateAppointment(novo);
+        if(appt){ retroApptId = appt.id; rows.forEach(r=>{ if('appointmentId' in r) r.appointmentId = appt.id; }); }
+      }
       // plano: vende (ativa e lança a mensalidade para o barbeiro que vendeu) e baixa o saldo do que foi coberto, tudo antes das demais vendas
       let assinaturaId = planoItem ? null : (p.plano ? p.plano.id : null);
       if(planoItem){
@@ -15554,7 +15585,7 @@ async function baAtRegistrar(){
       await baInsertSales(rows);
       await baFetchProducts();
       if(linkedClientId) await primeCheckBrindeNotify(p.barberId, linkedClientId, c.name);
-      const apptFechado = p.apptId || null;
+      const apptFechado = apptConcluir;
       if(apptFechado){ await sb.from('cart_items').delete().eq('appointment_id', apptFechado); }
       baPdv = baPdvNew(); baPdv.barberId = p.barberId;
       baPdvFillBarbers();
@@ -15564,7 +15595,11 @@ async function baAtRegistrar(){
       const ok = baPdvEl('at-success'); ok.style.display = 'block';
       setTimeout(()=>{ ok.style.display = 'none'; }, 3000);
       baPdvMostraPrepago();
-      if(apptFechado){ await primeUpdateAppointment(apptFechado, {status:'concluido'}); baTab('agenda'); openFeedback(apptFechado, 'barbeiro'); }
+      if(apptFechado){
+        const fechado = await primeUpdateAppointment(apptFechado, {status:'concluido'});
+        if(!fechado) alert('A venda foi gravada, mas o horário na agenda não ficou como concluído. Marque como concluído na Agenda.');
+        if(p.apptId){ baTab('agenda'); openFeedback(apptFechado, 'barbeiro'); }
+      }
     };
     const prepago = p.apptId && p.prepago ? p.prepago : null;
     if(totalAt <= 0){
