@@ -6632,7 +6632,33 @@ async function baFindRealClientId(name, phone, email){
   const { data } = await q.limit(1).maybeSingle();
   return data ? data.id : null;
 }
+// mesmo telefone na carteira do mesmo barbeiro com o mesmo primeiro nome = mesma pessoa: completa o cadastro que já existe
+// em vez de criar outro. Primeiro nome diferente (ex.: pai e filho no mesmo número) ou telefone de mentira (000…) cria normal.
+function baCrmPrimeiroNome(n){ return String(n||'').trim().split(/\s+/)[0].normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); }
+async function baCrmAcharMesmoCliente(fields){
+  const d = String(fields.phone||'').replace(/\D/g,'');
+  if(!baActingBarberId || d.length<10 || /^(\d)\1+$/.test(d.slice(-8))) return null;
+  const cands = baZapLocalPhoneCandidates(fields.phone).filter(x=>/^\d+$/.test(x));
+  if(!cands.length) return null;
+  const { data, error } = await sb.from('crm_clients').select('*').eq('barber_id', baActingBarberId).in('phone', cands).limit(5);
+  if(error){ console.error('baCrmAcharMesmoCliente', error); return null; }
+  const pn = baCrmPrimeiroNome(fields.name);
+  return (data||[]).find(r=>pn && baCrmPrimeiroNome(r.name)===pn) || null;
+}
 async function baCreateCrmClient(fields){ // {name, phone?, email?, age?, instagram?}
+  const igual = await baCrmAcharMesmoCliente(fields);
+  if(igual){
+    const patch = {};
+    if(!igual.instagram && fields.instagram) patch.instagram = fields.instagram;
+    if(!igual.email && fields.email) patch.email = fields.email;
+    if(!igual.age && fields.age) patch.age = fields.age;
+    if(Object.keys(patch).length){
+      const { data, error } = await sb.from('crm_clients').update(patch).eq('id', igual.id).select().single();
+      if(!error && data) return baCrmFromRow(data);
+      if(error) console.error('baCreateCrmClient/completar', error);
+    }
+    return baCrmFromRow(igual);
+  }
   const clientId = await baFindRealClientId(fields.name, fields.phone, fields.email);
   const { data, error } = await sb.from('crm_clients').insert({
     barber_id: baActingBarberId, client_id: clientId, name: fields.name, phone: fields.phone||null,

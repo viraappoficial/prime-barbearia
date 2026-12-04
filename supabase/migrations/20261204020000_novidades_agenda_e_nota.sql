@@ -17,7 +17,9 @@ declare
     {"g":"melhor","t":"Horários antigos sem baixa foram fechados","a":["admin"],
      "d":"Os horários de julho a novembro que estavam parados como Confirmado foram marcados como concluídos, baixados no débito, sem lançar venda. O faturamento desses meses não mudou. Os de dezembro aparecem no fechamento do caixa pra baixar."},
     {"g":"corrigido","t":"Abertura do caixa usa só o troco","a":["admin","recepcao"],
-     "d":"Ao abrir o caixa, o valor é só o troco que ficou na gaveta no último fechamento. O que foi pro cofre ou pro banco não volta mais pra conta da gaveta. Se colocar dinheiro a mais na gaveta, lance como Suprimento."}
+     "d":"Ao abrir o caixa, o valor é só o troco que ficou na gaveta no último fechamento. O que foi pro cofre ou pro banco não volta mais pra conta da gaveta. Se colocar dinheiro a mais na gaveta, lance como Suprimento."},
+    {"g":"melhor","t":"Clientes repetidos na carteira","a":["admin","barbeiro","recepcao"],
+     "d":"Cadastros repetidos do mesmo cliente na carteira do barbeiro foram unidos, ficando o que tem telefone e com o Instagram e o e-mail do outro. Ao cadastrar alguém com o mesmo telefone e o mesmo primeiro nome, o sistema completa o cadastro que já existe em vez de criar outro. Logins de cliente não mudaram."}
   ]'::jsonb;
   v_novos jsonb;
 begin
