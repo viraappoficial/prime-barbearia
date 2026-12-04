@@ -2723,7 +2723,17 @@ function primeSaveAccount(acc){
   }).then(({error})=>{ if(error) console.error('primeSaveAccount', error); });
 }
 function primeGetAccount(){ return primeAccountCache; }
-function primeNextId(){ const n = (parseInt(localStorage.getItem(PRIME_KEYS.seq)||'0',10)+1); localStorage.setItem(PRIME_KEYS.seq, String(n)); return n; }
+// número da nota vem do banco (sequência única pra todos os aparelhos). Antes cada aparelho contava sozinho
+// no localStorage e a nota 1, 2, 3... se repetia em dias diferentes, misturando estorno e taxa do DRE.
+function primeNextIdLocal(){ const n = (parseInt(localStorage.getItem(PRIME_KEYS.seq)||'0',10)+1); localStorage.setItem(PRIME_KEYS.seq, String(n)); return n; }
+async function primeNextId(){
+  const { data, error } = await sb.rpc('proxima_nota');
+  if(!error && data!=null) return Number(data);
+  // função ainda não existe no banco (site publicado um instante antes da migração): segue com o contador antigo
+  if(error && (error.code==='PGRST202' || error.code==='42883')){ console.warn('proxima_nota ausente, usando contador local'); return primeNextIdLocal(); }
+  console.error('proxima_nota', error);
+  throw new Error('não consegui gerar o número da nota. Confira a internet e tente de novo.');
+}
 
 // ══ Agendamentos (Supabase) ══
 // Camada central de conversão camelCase (usado no resto do código) ↔ snake_case (colunas do banco)
@@ -8972,7 +8982,7 @@ async function baComputeDRE(year, month){
   const expenses = await baFetchExpenses(from, to);
   const taxaMaquininha = expenses.filter(e=>e.category==='taxa_maquininha').reduce((s,e)=>s+e.value,0);
   const notaIds = [...new Set(sales.map(s=>s.notaId).filter(id=>id!=null))];
-  const [payments, taxasCache] = await Promise.all([baFetchSalePaymentsByNotaIds(notaIds), baFetchTaxasMaquininha()]);
+  const [payments, taxasCache] = await Promise.all([baFetchSalePaymentsByNotaIds(notaIds, from, to), baFetchTaxasMaquininha()]);
   const estimativa = baEstimateTaxaMaquininha(payments, taxasCache);
   const taxaMaquininhaEstimada = estimativa.valor;
   const taxaMaquininhaSemCadastro = estimativa.semTaxa;
@@ -10728,9 +10738,13 @@ async function baRenderFluxoCaixa(){
 }
 
 // estimativa de taxa de maquininha pro DRE — usa o cadastro (não o extrato real, que ainda não existe)
-async function baFetchSalePaymentsByNotaIds(notaIds){
+async function baFetchSalePaymentsByNotaIds(notaIds, from, to){
   if(!notaIds.length) return [];
-  const { data, error } = await sb.from('sale_payments').select('*').in('nota_id', notaIds);
+  let q = sb.from('sale_payments').select('*').in('nota_id', notaIds);
+  // notas antigas (até a 130) se repetem em meses diferentes: com o período, só entram os pagamentos do mês
+  if(from) q = q.gte('created_at', from+'T00:00:00-03:00');
+  if(to){ const d = new Date(to+'T12:00:00'); d.setDate(d.getDate()+1); q = q.lt('created_at', primeLocalDate(d)+'T00:00:00-03:00'); }
+  const { data, error } = await q;
   if(error){ console.error('baFetchSalePaymentsByNotaIds', error); return []; }
   return data||[];
 }
@@ -13372,7 +13386,8 @@ async function baFinalizarCarrinho(){
   const svcValue = typeof appt.discountPrice==='number' ? appt.discountPrice : svcs.reduce((s,name)=> s + (SVC_PRICES[name]||0), 0);
   const items = await baFetchCartItems(baCarrinhoApptId);
   const products = baGetProducts();
-  const notaId = primeNextId();
+  let notaId;
+  try{ notaId = await primeNextId(); } catch(e){ alert('Não foi possível finalizar: ' + e.message); return; }
   const today = primeLocalDate();
   const now = new Date().toTimeString().slice(0,5);
 
@@ -15551,7 +15566,7 @@ async function baAtRegistrar(){
       }
     }
     const products = baGetProducts();
-    const notaId = primeNextId();
+    const notaId = await primeNextId();
     const cph = c.phone ? baPdvLocalPhone(c.phone) : null;   // telefone na venda: é o que reencontra o cliente depois
     const rows = [];
     if(svcCobrados.length) rows.push({barberId:p.barberId, client:c.name, clientPhone:cph, service:svcCobrados.map(x=>x.name).join(' + '), value:svcValue, date:p.date, time:p.end, notaId, appointmentId:retroApptId});
