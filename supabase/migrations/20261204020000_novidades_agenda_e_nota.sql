@@ -11,7 +11,11 @@ declare
     {"g":"corrigido","t":"Finalizar atendimento pela agenda","a":["admin","barbeiro","recepcao"],
      "d":"O botão Finalizar atendimento da agenda agora conclui o horário mesmo se você fechar a janela de avaliação do cliente."},
     {"g":"corrigido","t":"Número da nota não repete mais","a":["admin","recepcao"],
-     "d":"O número da nota agora vem do sistema e é único para todos os aparelhos. As notas novas começam em 1001. Antes cada aparelho contava sozinho e o mesmo número aparecia em dias diferentes."}
+     "d":"O número da nota agora vem do sistema e é único para todos os aparelhos. As notas novas começam em 1001. Antes cada aparelho contava sozinho e o mesmo número aparecia em dias diferentes."},
+    {"g":"novo","t":"Caixa só fecha com os atendimentos baixados","a":["admin","recepcao"],
+     "d":"Ao fechar o caixa aparece a lista dos horários que já passaram e não foram cobrados, de hoje e dos dias anteriores. Em cada um dá pra Receber (dinheiro, Pix, cartão), marcar Não compareceu ou escolher a venda em que ele já foi cobrado. Cada um sai da lista na hora e o fechamento libera quando zerar."},
+    {"g":"melhor","t":"Horários antigos sem baixa foram fechados","a":["admin"],
+     "d":"Os horários de julho a novembro que estavam parados como Confirmado foram marcados como concluídos, baixados no débito, sem lançar venda. O faturamento desses meses não mudou. Os de dezembro aparecem no fechamento do caixa pra baixar."}
   ]'::jsonb;
   v_novos jsonb;
 begin

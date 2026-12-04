@@ -11298,18 +11298,141 @@ function csDoSuprimento(){
 }
 
 // ── fechar ──
-async function csOpenCloseModal(){
-  const st = csState || await csFetchState();
-  if(!st || !st.open){ alert(CS_ERR.NO_OPEN_SESSION); return; }
-  if(!csIsOwnerOrAdmin(st)){ alert(CS_ERR.NOT_SESSION_OWNER); return; }
-  const rep = await csFetchReport(st.session.id);
-  if(!rep){ alert('Não foi possível carregar o caixa. Tente de novo.'); return; }
-  const banks = await csFetchBanks();
-  csCloseCtx = { id: st.session.id, expected: Number(rep.expected_cash), opening: Number(rep.session.opening_amount) };
-  csCarryTouched = false;
+// ── fechamento: atendimentos que passaram do horário sem baixa ──
+// O caixa só fecha quando todo horário que já passou (desde 01/12) foi recebido, marcado como "não compareceu"
+// ou ligado a uma venda que já tinha sido feita. Quem conta é o banco (caixa_pendencias), então outro aparelho
+// que baixou um item tira ele daqui na próxima conferência. Sem internet não fecha: não dá pra conferir.
+let csPendVoltar = null;     // id do horário que saiu do fechamento pra ser recebido no Atendimento
+let csPendBusy = false;
+async function csFetchPendencias(){
+  const { data, error } = await sb.rpc('caixa_pendencias');
+  if(error){
+    if(error.code==='PGRST202' || error.code==='42883') return { pendentes:[], mais_tarde:0, semCheck:true };   // banco ainda sem a função
+    console.error('caixa_pendencias', error);
+    return null;
+  }
+  return data || { pendentes:[], mais_tarde:0 };
+}
+function csPendDia(day, hoje){
+  if(day===hoje) return 'Hoje';
+  const d = new Date(hoje+'T12:00:00'); d.setDate(d.getDate()-1);
+  if(day===primeLocalDate(d)) return 'Ontem';
+  const [y,m,dd] = String(day).split('-'); return `${dd}/${m}`;
+}
+function csPendValor(a){
+  if(a.discount_price!=null && a.discount_price!=='') return Number(a.discount_price);
+  return (a.services||[]).reduce((s,n)=>s+(SVC_PRICES[n]||0),0);
+}
+function csPendItemHtml(a, hoje, podeReceber){
+  const pago = a.payment_status==='pago';
+  const chips = [pago ? '<span style="color:var(--verde-neon)">Pago online</span>' : '', a.em_andamento ? '<span style="color:var(--dourado)">Em andamento</span>' : ''].filter(Boolean).join(' · ');
+  const cands = (a.candidatas||[]).map(v=>`<div class="cs-row" style="align-items:center;padding:.35rem 0">
+      <span style="flex:1;font-size:.8rem">Nota ${Number(v.nota_id)} · ${primeEsc(v.client_name||'Cliente')}${v.mesmo_barbeiro?'':' · '+primeEsc(v.barber||'')}<br><small class="cs-muted">${primeEsc(csPendDia(v.date, hoje))} ${primeEsc(v.time||'')} · ${csMoney(v.valor)}</small></span>
+      <button class="ba-btn ghost" style="width:auto;max-width:none;margin:0;padding:.35rem .7rem;font-size:.68rem" onclick="csPendVincular(${Number(a.id)},${Number(v.nota_id)})">É essa</button></div>`).join('');
+  return `<div class="cs-block" style="margin:0 0 .7rem;padding:.7rem .9rem" id="cs-pend-${Number(a.id)}">
+    <div style="display:flex;justify-content:space-between;gap:.6rem;align-items:baseline">
+      <b style="font-size:.95rem">${primeEsc(csPendDia(a.day, hoje))} ${primeEsc(a.time||'')} · ${primeEsc(a.client_name||'Cliente')}</b>
+      <b style="white-space:nowrap">${csMoney(csPendValor(a))}</b></div>
+    <div class="cs-muted" style="margin:.2rem 0 .6rem">${primeEsc(a.barber||'Sem barbeiro')} · ${primeEsc((a.services||[]).join(' + ')||'—')}${chips?' · '+chips:''}</div>
+    <div style="display:flex;gap:.5rem;flex-wrap:wrap">
+      ${podeReceber ? `<button class="ba-btn" style="width:auto;max-width:none;margin:0;padding:.5rem 1rem;font-size:.72rem" onclick="csPendReceber(${Number(a.id)})">Receber</button>` : ''}
+      <button class="ba-btn ghost" style="width:auto;max-width:none;margin:0;padding:.5rem 1rem;font-size:.72rem" onclick="csPendNaoVeio(${Number(a.id)},${pago?'true':'false'})">Não compareceu</button>
+    </div>
+    ${cands ? `<div style="margin-top:.6rem;border-top:1px solid rgba(237,237,232,.08);padding-top:.4rem"><small class="cs-muted">Já foi cobrado em outra venda? Escolha a nota:</small>${cands}</div>` : ''}
+  </div>`;
+}
+// st: estado do caixa; pend: retorno de caixa_pendencias; aviso: texto extra no topo (opcional)
+async function csRenderPendencias(st, pend, aviso){
+  const lista = pend.pendentes || [];
+  const hoje = pend.hoje || primeLocalDate(new Date());
+  const podeReceber = !st.stale && (await csGateForSale()).ok;
+  const n = lista.length;
   csModalOpen(`
     <button class="close" aria-label="Fechar" onclick="csModalClose()">✕</button>
     <h3>Fechar caixa</h3>
+    ${aviso ? `<div class="cs-warn">${primeEsc(aviso)}</div>` : ''}
+    <div style="display:flex;align-items:baseline;gap:.6rem;margin:.4rem 0 .2rem"><div class="cs-big">${n}</div><div>atendimento${n>1?'s':''} sem baixa</div></div>
+    <p class="cs-sub" style="margin:0 0 1rem">${st.stale
+      ? 'Esse caixa é de outro dia e não aceita mais vendas. Você pode marcar quem não veio ou ligar uma venda já feita. O que sobrar aparece de novo no próximo fechamento, pra receber no caixa novo.'
+      : 'Baixe cada um antes de fechar: receba, marque que não veio ou escolha a venda em que já foi cobrado. Cada um sai da lista na hora, e o fechamento libera sozinho quando zerar.'}</p>
+    ${lista.map(a=>csPendItemHtml(a, hoje, podeReceber)).join('')}
+    ${pend.mais_tarde ? `<div class="cs-note">Ainda tem ${Number(pend.mais_tarde)} horário${pend.mais_tarde>1?'s':''} marcado${pend.mais_tarde>1?'s':''} pra mais tarde hoje. Se fechar agora, ${pend.mais_tarde>1?'eles aparecem':'ele aparece'} no próximo fechamento.</div>` : ''}
+    <p class="cs-err" id="cs-err" style="display:none"></p>
+    <div class="cs-btns">
+      ${st.stale
+        ? `<button class="btn btn-primary" onclick="csOpenCloseForm(true)">Fechar mesmo assim</button>`
+        : `<button class="btn btn-primary" disabled style="opacity:.45;cursor:not-allowed">Fechar caixa (falta${n>1?'m':''} ${n})</button>`}
+      <button class="btn btn-ghost" onclick="csModalClose()">Voltar</button>
+    </div>`);
+}
+// reconfere no banco e mostra a lista de novo, ou o formulário de fechamento quando zerou
+async function csPendRefresh(aviso){
+  const st = await csFetchState();
+  if(!st || !st.open){ csModalClose(); await csRenderScreen(); return; }
+  const pend = await csFetchPendencias();
+  if(!pend) return csModalErr('Não consegui conferir os atendimentos. Confira a internet e tente de novo.');
+  if((pend.pendentes||[]).length) return csRenderPendencias(st, pend, aviso);
+  return csOpenCloseForm(false, pend);
+}
+function csPendReceber(id){
+  csPendVoltar = id;
+  csModalClose();
+  baPdvAbrirDoAgendamento(id);
+}
+async function csPendAcao(id, acao, nota){
+  if(csPendBusy) return;
+  csPendBusy = true;
+  try{
+    const { data, error } = await sb.rpc('caixa_resolver_pendencia', { p_appt: id, p_acao: acao, p_nota: nota==null ? null : nota });
+    if(error){
+      console.error('caixa_resolver_pendencia', error);
+      const m = String(error.message||'');
+      const msg = m.includes('NOTA_JA_LIGADA') ? 'Essa nota já está ligada a outro horário. Escolha outra ou use Receber.'
+        : m.includes('NOTA_OUTRO_DIA') ? 'Essa nota é de um dia antes do horário. Escolha outra ou use Receber.'
+        : m.includes('NOTA_NAO_ACHADA') ? 'Não achei essa nota. Atualize e tente de novo.'
+        : m.includes('STAFF_ONLY') ? 'Só admin ou vendas podem baixar atendimentos no caixa.'
+        : 'Não consegui salvar. Confira a internet e tente de novo.';
+      return csModalErr(msg);
+    }
+    await csPendRefresh(data==='JA_RESOLVIDO' ? 'Esse horário já tinha sido baixado em outro aparelho.' : null);
+  } finally { csPendBusy = false; }
+}
+function csPendNaoVeio(id, pagoOnline){
+  const extra = pagoOnline ? '\n\nEsse cliente pagou online. Marcar que não veio não devolve o pagamento: resolva o estorno à parte.' : '';
+  if(!confirm('Marcar que o cliente não compareceu?'+extra)) return;
+  csPendAcao(id, 'nao_compareceu');
+}
+function csPendVincular(id, nota){
+  if(!confirm(`Ligar a nota ${nota} a este horário? O horário fica como concluído e nenhuma venda nova é lançada.`)) return;
+  csPendAcao(id, 'vincular', nota);
+}
+
+async function csOpenCloseModal(){
+  const st = await csFetchState();
+  if(!st || !st.open){ alert(CS_ERR.NO_OPEN_SESSION); return; }
+  if(!csIsOwnerOrAdmin(st)){ alert(CS_ERR.NOT_SESSION_OWNER); return; }
+  const pend = await csFetchPendencias();
+  if(!pend){ alert('Não consegui conferir os atendimentos pendentes. Confira a internet e tente de novo.'); return; }
+  if((pend.pendentes||[]).length) return csRenderPendencias(st, pend);
+  return csOpenCloseForm(false, pend);
+}
+// formulário de fechamento (contagem da gaveta). ignorando=true: caixa de outro dia fechado com pendências
+async function csOpenCloseForm(ignorando, pend){
+  const st = await csFetchState();
+  if(!st || !st.open){ alert(CS_ERR.NO_OPEN_SESSION); csModalClose(); return; }
+  if(ignorando && !st.stale) return csPendRefresh();
+  const rep = await csFetchReport(st.session.id);
+  if(!rep){ alert('Não foi possível carregar o caixa. Tente de novo.'); return; }
+  const banks = await csFetchBanks();
+  csCloseCtx = { id: st.session.id, expected: Number(rep.expected_cash), opening: Number(rep.session.opening_amount), ignorando: !!ignorando };
+  csCarryTouched = false;
+  const nTarde = pend && pend.mais_tarde ? Number(pend.mais_tarde) : 0;
+  csModalOpen(`
+    <button class="close" aria-label="Fechar" onclick="csModalClose()">✕</button>
+    <h3>Fechar caixa</h3>
+    ${ignorando ? '<div class="cs-note">Ficaram atendimentos sem baixa. Eles aparecem de novo no próximo fechamento.</div>'
+      : (pend && !pend.semCheck ? '<p class="cs-sub" style="color:var(--verde-neon);margin:.2rem 0 .6rem">Todos os atendimentos que já passaram estão baixados.</p>' : '')}
+    ${nTarde && !ignorando ? `<div class="cs-note">Ainda tem ${nTarde} horário${nTarde>1?'s':''} marcado${nTarde>1?'s':''} pra mais tarde hoje. Se fechar agora, ${nTarde>1?'eles aparecem':'ele aparece'} no próximo fechamento.</div>` : ''}
     ${csCloseConferenciaHtml(rep)}
     <div class="cs-block" style="margin:.7rem 0 1rem"><div class="cs-row"><span>Esperado em dinheiro</span><b>${csMoney(csCloseCtx.expected)}</b></div></div>
     <div class="cs-field"><label>Dinheiro contado na gaveta (R$)</label><input type="text" inputmode="decimal" id="cs-close-contado" oninput="csCloseRecalc()" placeholder="0,00"></div>
@@ -11369,7 +11492,7 @@ function csCloseRecalc(){
     document.getElementById('cs-close-rem-txt').textContent = `Saem do caixa ${csMoney(remCents/100)}.`;
   } else { remBox.style.display = 'none'; }
 }
-function csDoClose(){
+async function csDoClose(){
   const cEl = document.getElementById('cs-close-contado'), kEl = document.getElementById('cs-close-fica');
   if(!cEl.value.trim()) return csModalErr('Informe o dinheiro contado (pode ser 0).');
   if(!kEl.value.trim()) return csModalErr('Informe quanto fica no caixa pro próximo dia (pode ser 0).');
@@ -11385,6 +11508,15 @@ function csDoClose(){
     }
   }
   const note = document.getElementById('cs-close-nota').value.trim() || null;
+  // outro aparelho pode ter lançado ou desfeito algo enquanto a gaveta era contada: confere de novo antes de fechar
+  if(!(csCloseCtx && csCloseCtx.ignorando)){
+    const pend = await csFetchPendencias();
+    if(!pend) return csModalErr('Não consegui conferir os atendimentos pendentes. Confira a internet e tente de novo.');
+    if((pend.pendentes||[]).length){
+      const st = await csFetchState();
+      if(st && st.open) return csRenderPendencias(st, pend, 'Apareceu atendimento sem baixa enquanto você fechava. Baixe e feche de novo.');
+    }
+  }
   if(!confirm('Você vai FECHAR o caixa.\n\nContado: '+csMoney(counted)+'\nFica pro próximo dia: '+csMoney(carry)+'\n\nTem certeza?')) return;
   csRunWithAdmin({subtitle:'Fechar o caixa precisa da confirmação de um admin.', confirmLabel:'Fechar caixa'},
     c => c.rpc('cash_session_close', { p_operator: baCurrentBarberId, p_counted: counted, p_carry: carry, p_destino: destino, p_bank_account_id: bankId, p_note: note }),
@@ -15613,7 +15745,8 @@ async function baAtRegistrar(){
       if(apptFechado){
         const fechado = await primeUpdateAppointment(apptFechado, {status:'concluido'});
         if(!fechado) alert('A venda foi gravada, mas o horário na agenda não ficou como concluído. Marque como concluído na Agenda.');
-        if(p.apptId){ baTab('agenda'); openFeedback(apptFechado, 'barbeiro'); }
+        if(p.apptId && csPendVoltar===apptFechado){ csPendVoltar = null; baTab('caixa'); csOpenCloseModal(); }   // veio do fechamento do caixa: volta pra lista
+        else if(p.apptId){ baTab('agenda'); openFeedback(apptFechado, 'barbeiro'); }
       }
     };
     const prepago = p.apptId && p.prepago ? p.prepago : null;
