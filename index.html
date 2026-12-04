@@ -123,6 +123,39 @@
       window.location.reload();
     });
   }
+  // Versão nova publicada com a página já aberta: o sw.js não muda, então a aba fica com o código antigo
+  // até alguém recarregar (foi o que travou a abertura do caixa em 04/12). Confere o index.html pelo
+  // cabeçalho (ETag/Last-Modified/tamanho) ao abrir, ao voltar pra aba e a cada 5 min, e mostra uma faixa
+  // pra atualizar. Não recarrega sozinho pra não perder o que a pessoa está digitando.
+  (function(){
+    let assinatura = null, avisado = false;
+    async function lerAssinatura(){
+      try{
+        const r = await fetch('index.html?v=' + Date.now(), { method:'HEAD', cache:'no-store' });
+        if(!r.ok) return null;
+        const h = r.headers, a = [h.get('etag'), h.get('last-modified'), h.get('content-length')].filter(Boolean).join('|');
+        return a || null;
+      }catch(e){ return null; }
+    }
+    function mostrarFaixa(){
+      if(avisado) return; avisado = true;
+      const b = document.createElement('button');
+      b.type = 'button'; b.id = 'prime-versao-nova';
+      b.textContent = 'Tem atualização do sistema. Toque aqui pra atualizar.';
+      b.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:100000;max-width:calc(100% - 32px);padding:12px 18px;border-radius:12px;border:1px solid rgba(255,255,255,.25);background:#2fa65a;color:#fff;font:600 14px/1.3 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.45);cursor:pointer';
+      b.onclick = () => window.location.reload();
+      document.body.appendChild(b);
+    }
+    async function conferir(){
+      const a = await lerAssinatura();
+      if(!a) return;
+      if(assinatura === null){ assinatura = a; return; }
+      if(a !== assinatura) mostrarFaixa();
+    }
+    conferir();
+    setInterval(conferir, 5 * 60 * 1000);
+    document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') conferir(); });
+  })();
 </script>
 
 <style>
@@ -10908,7 +10941,7 @@ const CS_ERR = {
 function csErrMsg(err){
   const m = String((err && err.message) || '');
   for(const k of Object.keys(CS_ERR)){ if(m.startsWith(k)) return CS_ERR[k]; }
-  return 'Não foi possível concluir. Tente de novo.';
+  return 'Não foi possível concluir. Recarregue a página e tente de novo.';
 }
 function csMoney(v){ return baFormatMoney(Number(v)||0); }
 function csFmtTime(iso){ return new Date(iso).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}); }
