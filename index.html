@@ -10835,6 +10835,7 @@ let csCloseCtx = null;
 let csCarryTouched = false;
 let csBusy = false;
 const CS_ERR = {
+  OPENING_ABOVE_CARRY: 'A abertura não pode passar do troco deixado no último fechamento. O que foi pro cofre ou pro banco não volta pra gaveta. Se colocou dinheiro a mais, abra com o troco e lance um Suprimento.',
   NOT_ADMIN: 'Essa ação precisa da confirmação de um admin.',
   BAD_OPERATOR: 'Só a conta de vendas ou um admin podem operar o caixa.',
   NOT_SESSION_OWNER: 'Seu usuário não pode operar o caixa.',
@@ -11176,8 +11177,8 @@ async function csOpenOpenModal(){
   csModalOpen(`
     <button class="close" aria-label="Fechar" onclick="csModalClose()">✕</button>
     <h3>Abrir caixa</h3>
-    <p class="cs-sub">${sug!=null ? `Ficaram ${csMoney(sug)} no último fechamento. Conte o dinheiro da gaveta e informe abaixo.` : 'Primeira abertura. Conte o dinheiro da gaveta (fundo de troco) e informe abaixo.'}</p>
-    <div class="cs-field"><label>Dinheiro contado na gaveta (R$)</label><input type="text" inputmode="decimal" id="cs-open-valor" value="${sug!=null ? csFmtInput(sug) : ''}" placeholder="0,00"></div>
+    <p class="cs-sub">${sug!=null ? `No último fechamento ficaram ${csMoney(sug)} de troco na gaveta. Conte só o troco: o que foi pro cofre ou pro banco não entra aqui.` : 'Primeira abertura. Conte o dinheiro da gaveta (fundo de troco) e informe abaixo.'}</p>
+    <div class="cs-field"><label>Troco na gaveta agora (R$)</label><input type="text" inputmode="decimal" id="cs-open-valor" value="${sug!=null ? csFmtInput(sug) : ''}" placeholder="0,00"></div>
     <div class="cs-field"><label>Observação (opcional)</label><input type="text" id="cs-open-nota" maxlength="300"></div>
     <p class="cs-err" id="cs-err" style="display:none"></p>
     <div class="cs-btns"><button class="btn btn-primary" onclick="csDoOpen()">Confirmar com o admin</button><button class="btn btn-ghost" onclick="csModalClose()">Voltar</button></div>`);
@@ -11186,6 +11187,9 @@ function csDoOpen(){
   const raw = document.getElementById('cs-open-valor').value;
   if(!raw.trim()) return csModalErr('Informe o dinheiro contado (pode ser 0).');
   const amount = baAtParseMoney(raw);
+  // o troco do dia seguinte é só o que ficou na gaveta; o que saiu pro cofre/banco já está registrado à parte
+  const sug = csState && csState.suggested_opening!=null ? Number(csState.suggested_opening) : null;
+  if(sug!=null && csCents(amount) > csCents(sug)) return csModalErr(`A abertura não pode passar de ${csMoney(sug)}, o troco deixado no último fechamento. O que foi pro cofre ou pro banco não volta pra gaveta. Se colocou dinheiro a mais, abra com ${csMoney(sug)} e lance um Suprimento.`);
   const note = document.getElementById('cs-open-nota').value.trim() || null;
   csRunWithAdmin({subtitle:'Abrir o caixa precisa da confirmação de um admin.', confirmLabel:'Abrir caixa'},
     c => c.rpc('cash_session_open', { p_operator: baCurrentBarberId, p_amount: amount, p_note: note }),

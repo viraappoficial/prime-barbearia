@@ -15,7 +15,9 @@ declare
     {"g":"novo","t":"Caixa só fecha com os atendimentos baixados","a":["admin","recepcao"],
      "d":"Ao fechar o caixa aparece a lista dos horários que já passaram e não foram cobrados, de hoje e dos dias anteriores. Em cada um dá pra Receber (dinheiro, Pix, cartão), marcar Não compareceu ou escolher a venda em que ele já foi cobrado. Cada um sai da lista na hora e o fechamento libera quando zerar."},
     {"g":"melhor","t":"Horários antigos sem baixa foram fechados","a":["admin"],
-     "d":"Os horários de julho a novembro que estavam parados como Confirmado foram marcados como concluídos, baixados no débito, sem lançar venda. O faturamento desses meses não mudou. Os de dezembro aparecem no fechamento do caixa pra baixar."}
+     "d":"Os horários de julho a novembro que estavam parados como Confirmado foram marcados como concluídos, baixados no débito, sem lançar venda. O faturamento desses meses não mudou. Os de dezembro aparecem no fechamento do caixa pra baixar."},
+    {"g":"corrigido","t":"Abertura do caixa usa só o troco","a":["admin","recepcao"],
+     "d":"Ao abrir o caixa, o valor é só o troco que ficou na gaveta no último fechamento. O que foi pro cofre ou pro banco não volta mais pra conta da gaveta. Se colocar dinheiro a mais na gaveta, lance como Suprimento."}
   ]'::jsonb;
   v_novos jsonb;
 begin
