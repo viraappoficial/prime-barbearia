@@ -423,18 +423,20 @@ footer{border-top:1px solid var(--dourado-dim);padding:3.5rem clamp(1.2rem,6vw,4
 .chip small{display:block;font-size:.68rem;letter-spacing:.08em;opacity:.7}
 .chip.held{position:relative;border-style:dashed;border-color:var(--alerta);color:var(--alerta);cursor:not-allowed;opacity:.9;display:flex;flex-direction:column;align-items:center;line-height:1.15}
 .chip.held small{display:block;font-size:.58rem;letter-spacing:.04em;text-transform:uppercase;opacity:.85}
+.chip.taken{position:relative;cursor:not-allowed;opacity:.55;border-style:dashed;border-color:rgba(237,237,232,.14);color:var(--prata-dim)}
+.chip.taken s{text-decoration-thickness:1px}
+.chip.taken i{position:absolute;top:2px;right:4px;font-style:normal;font-size:.7rem;line-height:1;color:var(--erro)}
+.chip.taken:hover{border-color:rgba(237,237,232,.14);color:var(--prata-dim)}
 .w-hold{display:none;margin:.8rem 0 .2rem;padding:.7rem .85rem;border:1px solid var(--verde-neon);border-radius:8px;background:rgba(53,197,88,.08);font-size:.84rem;line-height:1.45}
 .w-hold b{color:var(--verde-neon);font-variant-numeric:tabular-nums}
 .w-held-leg{display:none;margin:.7rem 0 0;font-size:.74rem;color:var(--prata-dim);line-height:1.45}
 .w-held-leg i{display:inline-block;width:.7rem;height:.7rem;border:1px dashed var(--alerta);border-radius:3px;margin-right:.35rem;vertical-align:-1px}
-.chip.taken{position:relative;opacity:.45;border-color:var(--erro);color:var(--erro);cursor:not-allowed}
-.chip.taken:hover{border-color:var(--erro);color:var(--erro)}
+.w-held-leg.w-taken-leg i{font-style:normal;color:var(--erro);border:0;width:auto;height:auto;vertical-align:0}
 .wsvc-cats{display:flex;gap:.5rem;margin-bottom:1rem;flex-wrap:wrap}
 .wsvc-cat{background:transparent;border:1px solid var(--dourado-dim);color:var(--prata-dim);padding:.45rem 1rem;font-family:var(--font-body);font-size:.74rem;letter-spacing:.08em;text-transform:uppercase;cursor:pointer;transition:all .2s;border-radius:99px}
 .wsvc-cat:hover{border-color:var(--dourado);color:var(--prata)}
 .wsvc-cat.active{background:var(--dourado);border-color:var(--dourado);color:var(--verde-noite);font-weight:600}
 .wsvc-empty{color:var(--prata-dim);font-size:.85rem;padding:.4rem 0}
-.chip.taken::after{content:"";position:absolute;top:14%;bottom:14%;left:50%;width:2px;background:var(--erro);transform:translateX(-50%) rotate(14deg)}
 .wbarber-list{display:flex;flex-direction:column;gap:.7rem}
 /* ── Planos: cartões de membro ── */
 .pc-modal{background:radial-gradient(ellipse 80% 40% at 50% 0%,rgba(198,167,94,.10),transparent 70%),var(--grafite-card)}
@@ -1020,6 +1022,7 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
 
     <div class="wstep" data-step="4">
       <div class="chips" id="wTime"></div>
+      <div class="w-held-leg w-taken-leg" id="wTakenLeg"><i>✕</i>Horário com <b>✕</b> já está marcado.</div>
       <div class="w-held-leg" id="wHeldLeg"><i></i>Horário com <b>reservando</b>: outra pessoa está escolhendo agora. Se ela não concluir em até 5 minutos, ele volta a ficar livre.</div>
       <div id="wWaitlist" style="display:none"></div>
     </div>
@@ -1700,11 +1703,23 @@ async function buildTimes(){
   const livresCom = new Map();
   livresSem.forEach((ids, t)=>{ const sobra = new Set([...ids].filter(id=>!outros.some(o=>o.barberId===id && o.ini < t+dur && t < o.fim))); if(sobra.size) livresCom.set(t, sobra); });
   primeLivresAgora = livresCom;
+  // horário já marcado: onde começa um atendimento do(s) barbeiro(s) e ninguém está livre, aparece com X (não dá pra escolher)
+  const marcados = new Set();
+  quem.forEach(b=>{ const h = resolveBarberHours(b, d.getDay()); if(!h) return; const op = primeHhmmToMin(h[0]), cl = primeHhmmToMin(h[1]);
+    primeOcupadosDoBarbeiro(b, dayAppts, []).forEach(([s0])=>{ if(s0 >= op && s0 < cl && !livresSem.has(s0)) marcados.add(s0); }); });
   box.innerHTML='';
-  let slotCount = 0, heldCount = 0, minhaVisivel = false;
-  [...livresSem.keys()].sort((a,b)=>a-b).forEach(t=>{
+  let slotCount = 0, heldCount = 0, takenCount = 0, minhaVisivel = false;
+  [...new Set([...livresSem.keys(), ...marcados])].sort((a,b)=>a-b).forEach(t=>{
     if(isToday && t <= now.getHours()*60+now.getMinutes()+30) return;
-    const timeStr = primeMinToHhmm(t), held = !livresCom.has(t);
+    const timeStr = primeMinToHhmm(t);
+    if(!livresSem.has(t)){
+      takenCount++;
+      const x=document.createElement('button');
+      x.className='chip taken'; x.disabled = true; x.dataset.v = timeStr; x.tabIndex = -1;
+      x.innerHTML = '<s>'+timeStr+'</s><i aria-hidden="true">✕</i>'; x.title = 'Horário já marcado'; x.setAttribute('aria-label', timeStr+', já marcado');
+      box.appendChild(x); return;
+    }
+    const held = !livresCom.has(t);
     slotCount++;
     const btn=document.createElement('button');
     btn.className='chip'+(held?' held':''); btn.dataset.v=timeStr;
@@ -1714,7 +1729,11 @@ async function buildTimes(){
   });
   if(primeHold && primeHold.day===dia && !minhaVisivel && state.time===primeHold.time){ /* a própria reserva sempre continua válida */ }
   const leg = document.getElementById('wHeldLeg'); if(leg) leg.style.display = heldCount ? 'block' : 'none';
-  if(!slotCount) box.innerHTML = '<p style="color:var(--prata-dim);font-size:.88rem;grid-column:1/-1">Sem horário livre para esse tempo de atendimento (~'+dur+' min).</p>';
+  const legX = document.getElementById('wTakenLeg'); if(legX) legX.style.display = takenCount ? 'block' : 'none';
+  if(!slotCount){
+    const msg = '<p style="color:var(--prata-dim);font-size:.88rem;grid-column:1/-1;flex-basis:100%">Sem horário livre para esse tempo de atendimento (~'+dur+' min).</p>';
+    if(takenCount) box.insertAdjacentHTML('beforeend', msg); else box.innerHTML = msg;   // dia cheio: os horários marcados continuam à vista com X
+  }
   baRenderWaitlistCTA(slotCount===0);
 }
 // dia sem nenhum horário livre — oferece entrar na lista de espera em vez de só mostrar tudo bloqueado
@@ -2850,7 +2869,12 @@ async function primeFetchApptSaleValues(apptIds){
   (data||[]).forEach(r=>{ if(map[r.appointment_id]===undefined) map[r.appointment_id] = r.value; });
   return map;
 }
+// Agenda ocupada do dia (todos os barbeiros). Vem de agenda_ocupacao, que devolve só barbeiro/hora/duração:
+// lendo a tabela direto, o cliente só enxerga os PRÓPRIOS agendamentos e a lista mostrava horário já marcado como livre.
 async function primeFetchDayAppointments(day){
+  const r = await sb.rpc('agenda_ocupacao', { p_day: day });
+  if(!r.error && r.data) return (r.data.agendamentos||[]).map(primeApptFromRow);
+  if(r.error) console.error('agenda_ocupacao', r.error);
   const { data, error } = await sb.from('appointments').select('*').eq('day', day).not('status','in','(cancelado,nao_compareceu)');
   if(error){ console.error('primeFetchDayAppointments', error); return []; }
   return (data||[]).map(primeApptFromRow);
