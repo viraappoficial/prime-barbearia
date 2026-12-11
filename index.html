@@ -4334,6 +4334,32 @@ addEventListener('resize', caApplyMode, {passive:true});
 #barberApp .ba-zap-col-main>.ba-zap-col-head{grid-row:1}
 #barberApp .ba-zap-col-ficha{width:290px;flex:none;border-left:1px solid var(--dourado-dim);display:none}
 #barberApp .ba-zap-screen.ficha-open .ba-zap-col-ficha{display:flex}
+/* conexão do WhatsApp: faixa na lista do Zap + janela de reconexão */
+#barberApp .zc-strip{display:flex;align-items:center;gap:.5rem;padding:.4rem 1.2rem;font-size:.7rem;color:var(--prata-dim);cursor:pointer;border-bottom:1px solid rgba(198,167,94,.12);flex-shrink:0}
+#barberApp .zc-strip .zc-dot{width:.5rem;height:.5rem;border-radius:50%;background:var(--verde-neon);flex:none}
+#barberApp .zc-strip.ruim{background:rgba(229,87,75,.14);color:var(--prata);padding:.65rem 1.2rem;font-size:.78rem;border-bottom:1px solid #E5574B}
+#barberApp .zc-strip.ruim .zc-dot{background:#E5574B;animation:zcPulso 1.4s infinite}
+#barberApp .zc-strip.aviso{background:rgba(217,164,65,.14);border-bottom:1px solid var(--alerta)}
+#barberApp .zc-strip.aviso .zc-dot{background:var(--alerta)}
+#barberApp .zc-strip b{font-weight:500}
+#barberApp .zc-strip .zc-go{margin-left:auto;border:1px solid currentColor;border-radius:99px;padding:.2rem .7rem;font-size:.66rem;letter-spacing:.08em;text-transform:uppercase;white-space:nowrap}
+@keyframes zcPulso{50%{opacity:.35}}
+@media(prefers-reduced-motion:reduce){#barberApp .zc-strip.ruim .zc-dot{animation:none}}
+.zc-modal{position:fixed;inset:0;z-index:1300;background:rgba(0,0,0,.65);display:flex;align-items:center;justify-content:center;padding:1rem}
+.zc-box{position:relative;background:var(--grafite-card);border:1px solid var(--dourado-dim);border-radius:10px;max-width:420px;width:100%;max-height:92vh;overflow:auto;padding:1.4rem 1.3rem 1.3rem}
+.zc-x{position:absolute;top:.6rem;right:.7rem;background:none;border:none;color:var(--prata-dim);font-size:1.1rem;cursor:pointer;padding:.3rem}
+.zc-pill{display:inline-flex;align-items:center;gap:.5rem;font-family:var(--font-display);font-size:1.15rem;color:var(--prata);margin:.4rem 0 .3rem}
+.zc-pill i{width:.75rem;height:.75rem;border-radius:50%;display:inline-block;background:var(--prata-dim)}
+.zc-pill.ok i{background:var(--verde-neon);box-shadow:0 0 10px rgba(53,197,88,.6)}
+.zc-pill.ruim i{background:#E5574B}
+.zc-pill.aviso i{background:var(--alerta)}
+.zc-det{font-size:.8rem;color:var(--prata-dim);line-height:1.5;margin:0 0 .9rem}
+.zc-qr{background:#fff;border-radius:8px;padding:.7rem;margin:.4rem auto .7rem;width:min(260px,100%);display:block}
+.zc-qr img{display:block;width:100%;height:auto;image-rendering:pixelated}
+.zc-passos{font-size:.8rem;color:var(--prata);line-height:1.55;margin:.3rem 0 .9rem;padding-left:1.1rem}
+.zc-btns{display:flex;gap:.6rem;flex-wrap:wrap;margin-top:.4rem}
+.zc-btns .ba-btn{width:auto;max-width:none;margin:0;flex:1;min-width:8rem;padding:.65rem 1rem;font-size:.72rem}
+.zc-msg{font-size:.78rem;color:var(--dourado-claro);margin:.7rem 0 0;min-height:1.1em}
 #barberApp .ba-zap-col-head{display:flex;align-items:center;justify-content:space-between;gap:.7rem;padding:1rem 1.2rem;border-bottom:1px solid rgba(198,167,94,.12);flex-shrink:0}
 #barberApp .ba-zap-col-head .ba-zap-back{display:none}
 #barberApp .ba-zap-main-title{min-width:0;flex:1;display:flex;align-items:center;gap:.7rem}
@@ -5812,6 +5838,7 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
             <button class="ba-btn" style="width:auto;max-width:none;margin:0;padding:.5rem 1rem;font-size:.68rem;white-space:nowrap;flex-shrink:0" onclick="baZapToggleNew()">+ Nova conversa</button>
           </div>
         </div>
+        <div id="ba-zap-conexao" class="zc-strip" style="display:none" onclick="baZapConexaoAbrir()"></div>
         <div id="ba-zap-new-form" style="display:none;padding:.9rem 1.2rem;border-bottom:1px solid rgba(198,167,94,.12)">
           <div class="ba-field" style="max-width:100%;margin-bottom:.6rem"><label>Telefone do cliente (com DDD)</label><input type="tel" id="ba-zap-new-phone" placeholder="(11) 91234-5678" onkeydown="if(event.key==='Enter')baZapStartNew()"></div>
           <button class="ba-btn" style="width:auto;max-width:none;margin:0;padding:.6rem 1.1rem;font-size:.7rem" onclick="baZapStartNew()">Iniciar conversa</button>
@@ -5877,6 +5904,15 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
           <div class="ba-slabel" style="margin:0">Ficha</div>
         </div>
         <div id="ba-zap-ficha-body"><div class="ba-zap-empty">—</div></div>
+      </div>
+    </div>
+
+    <!-- Conexão do WhatsApp: status ao vivo + QR code para reconectar (o estado vem do servidor do bot, que fala com a WAHA) -->
+    <div id="ba-zap-conexao-modal" class="zc-modal" style="display:none" onclick="if(event.target===this)baZapConexaoFechar()">
+      <div class="zc-box" role="dialog" aria-label="Conexão do WhatsApp">
+        <button type="button" class="zc-x" onclick="baZapConexaoFechar()" aria-label="Fechar">✕</button>
+        <div class="ba-slabel" style="margin-top:0">Conexão do WhatsApp</div>
+        <div id="zc-corpo"></div>
       </div>
     </div>
 
@@ -7137,6 +7173,102 @@ async function baPlanoAbrir(phone){
 }
 
 let baZapListSeq = 0;
+// ── Conexão do WhatsApp (estado e QR vêm do servidor do bot via whatsapp_conexao_ver; pedidos vão por whatsapp_conexao_pedir) ──
+let baZapConn = null, baZapConnTs = 0, baZapConnBusy = false, baZapConnAberto = false, baZapConnMsg = '', baZapConnAvisouVoltou = false;
+function baZapConexaoHa(iso){
+  const m = Math.max(0, Math.round((Date.now() - Date.parse(iso)) / 60000));
+  if(!isFinite(m)) return '';
+  if(m < 1) return 'agora há pouco';
+  if(m < 60) return `há ${m} min`;
+  if(m < 48*60) return `há ${Math.floor(m/60)} h`;
+  return `há ${Math.floor(m/1440)} dias`;
+}
+function baZapConexaoRotulo(c){
+  if(!c) return {t:'Sem informação', cls:'', ruim:false};
+  if(!c.servidor_vivo && c.status==='DESCONHECIDO') return {t:'Sem informação', cls:'', ruim:false, semInfo:true};   // o servidor novo ainda nunca reportou: não assusta ninguém
+  if(!c.servidor_vivo) return {t:'O servidor do Léo não está respondendo', cls:'ruim', ruim:true, servidor:true, curto:'sem resposta do servidor'};
+  switch(c.status){
+    case 'WORKING': return {t:'Conectado', cls:'ok', ruim:false};
+    case 'SCAN_QR_CODE': return {t:'Aguardando a leitura do QR code', cls:'aviso', ruim:true, curto:'aguardando a leitura do QR code'};
+    case 'STARTING': return {t:'Conectando…', cls:'aviso', ruim:true, curto:'reconectando'};
+    case 'FAILED': case 'STOPPED': return {t:'Desconectado', cls:'ruim', ruim:true, curto:'desconectado'};
+    case 'INACESSIVEL': return {t:'O serviço do WhatsApp está fora do ar', cls:'ruim', ruim:true, servidor:true, curto:'fora do ar'};
+    default: return {t:'Sem informação', cls:'', ruim:false};
+  }
+}
+async function baZapConexaoCarregar(force){
+  if(baZapConnBusy) return;
+  if(!force && Date.now() - baZapConnTs < (baZapConnAberto ? 3000 : 15000)) return;
+  baZapConnBusy = true; baZapConnTs = Date.now();
+  try{
+    const { data, error } = await sb.rpc('whatsapp_conexao_ver');
+    if(error) console.error('whatsapp_conexao_ver', error); else if(data){
+      const antes = baZapConn && baZapConn.status;
+      baZapConn = data;
+      if(baZapConnAberto && antes && antes!=='WORKING' && data.status==='WORKING'){ baZapConnMsg = 'Conectado! O WhatsApp voltou ✅'; setTimeout(()=>{ if(baZapConn && baZapConn.status==='WORKING') baZapConexaoFechar(); }, 2500); }
+    }
+  }catch(e){ console.error('whatsapp_conexao_ver', e); }
+  baZapConnBusy = false;
+  baZapConexaoDesenhar();
+}
+function baZapConexaoDesenhar(){
+  const strip = document.getElementById('ba-zap-conexao');
+  const r = baZapConexaoRotulo(baZapConn);
+  if(strip){
+    if(!baZapConn){ strip.style.display = 'none'; }
+    else {
+      strip.style.display = 'flex';
+      strip.className = 'zc-strip' + (r.ruim ? (r.cls==='aviso' ? ' aviso' : ' ruim') : '');
+      const quando = baZapConn.status_desde && baZapConn.status!=='WORKING' && !r.servidor ? ` · ${baZapConexaoHa(baZapConn.status_desde)}` : '';
+      strip.innerHTML = r.ruim
+        ? `<span class="zc-dot"></span><span><b>WhatsApp ${r.curto}</b>${quando} — o Léo e as mensagens estão parados</span><span class="zc-go">${baZapConn.pode_reconectar && !r.servidor ? 'Reconectar' : 'Ver'}</span>`
+        : `<span class="zc-dot"></span><span>${primeEsc(r.t)}</span>`;
+    }
+  }
+  if(baZapConnAberto) baZapConexaoModalDesenhar();
+}
+function baZapConexaoAbrir(){
+  baZapConnAberto = true; baZapConnMsg = '';
+  document.getElementById('ba-zap-conexao-modal').style.display = 'flex';
+  baZapConexaoModalDesenhar(); baZapConexaoCarregar(true);
+}
+function baZapConexaoFechar(){ baZapConnAberto = false; document.getElementById('ba-zap-conexao-modal').style.display = 'none'; }
+function baZapConexaoModalDesenhar(){
+  const box = document.getElementById('zc-corpo'); if(!box) return;
+  const c = baZapConn, r = baZapConexaoRotulo(c);
+  if(!c){ box.innerHTML = '<p class="zc-det">Carregando…</p>'; return; }
+  const num = c.detalhe && c.detalhe.numero ? String(c.detalhe.numero).replace(/^55(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3') : '';
+  let html = `<div class="zc-pill ${r.cls}"><i></i>${primeEsc(r.t)}</div>`;
+  if(r.servidor){
+    html += `<p class="zc-det">${c.servidor_vivo ? 'O serviço do WhatsApp na VPS não responde.' : 'O servidor do Léo não manda notícia há mais de 3 minutos.'} Isso não dá para resolver por aqui: avise o suporte (a VPS precisa ser verificada).</p>`;
+  } else if(c.status==='WORKING'){
+    html += `<p class="zc-det">${num ? 'Número <b style="color:var(--prata)">'+primeEsc(num)+'</b>' : ''}${c.detalhe && c.detalhe.nome ? ' · '+primeEsc(c.detalhe.nome) : ''}<br>Funcionando ${baZapConexaoHa(c.status_desde).replace('há ','há ')}. Mensagens entram e saem normalmente.</p>`;
+  } else if(c.status==='SCAN_QR_CODE'){
+    html += c.qr_data
+      ? `<div class="zc-qr"><img alt="QR code do WhatsApp" src="${primeEsc(c.qr_data)}"></div>
+         <ol class="zc-passos"><li>No celular da barbearia, abra o <b>WhatsApp</b>.</li><li>Toque em <b>Aparelhos conectados</b> › <b>Conectar um aparelho</b>.</li><li>Aponte a câmera para este código.</li></ol>
+         <p class="zc-det">O código troca sozinho a cada poucos segundos: use sempre o que está na tela.</p>`
+      : `<p class="zc-det">Gerando o QR code…</p>`;
+  } else if(c.status==='STARTING' || c.pedido_pendente){
+    html += `<p class="zc-det">Reconectando… isso leva até 1 minuto. Esta tela atualiza sozinha.</p>`;
+  } else {
+    html += `<p class="zc-det">O WhatsApp da barbearia está desconectado${c.status_desde ? ' <b style="color:var(--prata)">'+baZapConexaoHa(c.status_desde)+'</b>' : ''}. Enquanto isso o Léo não recebe nem envia mensagens e as respostas ficam paradas.</p>`;
+  }
+  if(c.pode_reconectar && !r.servidor && c.status!=='WORKING'){
+    html += `<div class="zc-btns"><button type="button" class="ba-btn" onclick="baZapConexaoPedir('reiniciar')">Reconectar agora</button>${c.status==='SCAN_QR_CODE' ? '' : `<button type="button" class="ba-btn ghost" onclick="baZapConexaoPedir('qr')">Gerar QR code</button>`}</div>`;
+  } else if(!c.pode_reconectar && c.status!=='WORKING' && !r.servidor){
+    html += `<p class="zc-det">Peça ao administrador ou à recepção para reconectar.</p>`;
+  }
+  if(c.pode_reconectar && !r.servidor && c.status==='WORKING') html += `<div class="zc-btns"><button type="button" class="ba-btn ghost" onclick="if(confirm('Reiniciar a conexão? As mensagens ficam paradas por cerca de 1 minuto.'))baZapConexaoPedir('reiniciar')">Reiniciar conexão</button></div>`;
+  html += `<p class="zc-msg" id="zc-msg">${primeEsc(baZapConnMsg)}</p>`;
+  box.innerHTML = html;
+}
+async function baZapConexaoPedir(cmd){
+  baZapConnMsg = cmd==='qr' ? 'Pedindo o QR code…' : 'Reconectando… aguarde até 1 minuto.'; baZapConexaoModalDesenhar();
+  const { data, error } = await sb.rpc('whatsapp_conexao_pedir', { p_cmd: cmd });
+  if(error || !data || !data.ok){ console.error('whatsapp_conexao_pedir', error); baZapConnMsg = 'Não foi possível pedir agora. Tente de novo.'; baZapConexaoModalDesenhar(); return; }
+  baZapConnTs = 0; setTimeout(()=>baZapConexaoCarregar(true), 4000);
+}
 async function baRenderZapList(){
   const seq = ++baZapListSeq;
   const _crmBtn = document.getElementById('ba-zap-crm-toggle');
@@ -8061,6 +8193,7 @@ function baZapSetup(){
   { const tm = document.getElementById('ba-zap-thread-messages'); tm.dataset.render = ''; tm.innerHTML = '<div class="ba-zap-empty">Selecione uma conversa à esquerda, ou comece uma nova.</div>'; }
   baZapSetState('list');
   baRenderZapList();
+  baZapConexaoCarregar(true);
   baZapTeardown();
   // só lista/conversa atualizam sozinhas; a Ficha fica parada enquanto aberta, pra não
   // sobrescrever uma observação que a pessoa esteja digitando
@@ -8071,12 +8204,14 @@ function baZapSetup(){
       baZapResolveWaInfo([cur], true).then(()=>{ if(baZapCurrentChat === cur) baZapUpdateAssumeBtn(cur); });
     }
     baRenderZapList();
+    baZapConexaoCarregar();
   }, 3000);   // no desktop a lista fica visível ao lado da conversa, então atualiza junto
 }
 function baZapTeardown(){
   const encModal = document.getElementById('ba-zap-encaixe-modal'); if(encModal) encModal.style.display = 'none';
   const encConf = document.getElementById('ba-zap-enc-confirm'); if(encConf) encConf.style.display = 'none'; baZapEncPending = null;   // modal é fixo na tela: não pode ficar aberto ao sair da aba
   if(baZapPollTimer){ clearInterval(baZapPollTimer); baZapPollTimer = null; }
+  baZapConexaoFechar();
 }
 
 // ── corrigir barbeiro de uma venda (admin) ──
