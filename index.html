@@ -7205,6 +7205,7 @@ async function baZapConexaoCarregar(force){
     if(error) console.error('whatsapp_conexao_ver', error); else if(data){
       const antes = baZapConn && baZapConn.status;
       baZapConn = data;
+      if(data.status==='SCAN_QR_CODE' && data.qr && /^(Pedindo|Reconectando)/.test(baZapConnMsg)) baZapConnMsg = '';
       if(baZapConnAberto && antes && antes!=='WORKING' && data.status==='WORKING'){ baZapConnMsg = 'Conectado! O WhatsApp voltou ✅'; setTimeout(()=>{ if(baZapConn && baZapConn.status==='WORKING') baZapConexaoFechar(); }, 2500); }
     }
   }catch(e){ console.error('whatsapp_conexao_ver', e); }
