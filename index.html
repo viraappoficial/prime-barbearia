@@ -7237,6 +7237,7 @@ function baZapConexaoModalDesenhar(){
   const box = document.getElementById('zc-corpo'); if(!box) return;
   const c = baZapConn, r = baZapConexaoRotulo(c);
   if(!c){ box.innerHTML = '<p class="zc-det">Carregando…</p>'; return; }
+  const conectando = c.status==='STARTING' && (Date.now() - Date.parse(c.status_desde)) < 4*60000;   // conectando há pouco: não deixa clicar de novo (reiniciar zera a espera)
   const num = c.detalhe && c.detalhe.numero ? String(c.detalhe.numero).replace(/^55(\d{2})(\d{4,5})(\d{4})$/, '($1) $2-$3') : '';
   let html = `<div class="zc-pill ${r.cls}"><i></i>${primeEsc(r.t)}</div>`;
   if(r.servidor){
@@ -7250,13 +7251,15 @@ function baZapConexaoModalDesenhar(){
          <p class="zc-det">O código troca sozinho a cada poucos segundos: use sempre o que está na tela.</p>`
       : `<p class="zc-det">Gerando o QR code…</p>`;
   } else if(c.status==='STARTING' || c.pedido_pendente){
-    html += `<p class="zc-det">Reconectando… isso leva até 1 minuto. Esta tela atualiza sozinha.</p>`;
+    html += conectando
+      ? `<p class="zc-det">Reconectando… pode levar <b style="color:var(--prata)">alguns minutos</b>. Não precisa clicar de novo: clicar reinicia a espera. Esta tela atualiza sozinha.</p>`
+      : `<p class="zc-det">Está demorando mais que o normal para reconectar. Se continuar assim, tente <b style="color:var(--prata)">Reconectar agora</b> de novo.</p>`;
   } else {
     html += `<p class="zc-det">O WhatsApp da barbearia está desconectado${c.status_desde ? ' <b style="color:var(--prata)">'+baZapConexaoHa(c.status_desde)+'</b>' : ''}. Enquanto isso o Léo não recebe nem envia mensagens e as respostas ficam paradas.</p>`;
   }
-  if(c.pode_reconectar && !r.servidor && c.status!=='WORKING'){
+  if(c.pode_reconectar && !r.servidor && c.status!=='WORKING' && !conectando){
     html += `<div class="zc-btns"><button type="button" class="ba-btn" onclick="baZapConexaoPedir('reiniciar')">Reconectar agora</button>${c.status==='SCAN_QR_CODE' ? '' : `<button type="button" class="ba-btn ghost" onclick="baZapConexaoPedir('qr')">Gerar QR code</button>`}</div>`;
-  } else if(!c.pode_reconectar && c.status!=='WORKING' && !r.servidor){
+  } else if(!c.pode_reconectar && c.status!=='WORKING' && !r.servidor && !conectando){
     html += `<p class="zc-det">Peça ao administrador ou à recepção para reconectar.</p>`;
   }
   if(c.pode_reconectar && !r.servidor && c.status==='WORKING') html += `<div class="zc-btns"><button type="button" class="ba-btn ghost" onclick="if(confirm('Reiniciar a conexão? As mensagens ficam paradas por cerca de 1 minuto.'))baZapConexaoPedir('reiniciar')">Reiniciar conexão</button></div>`;
