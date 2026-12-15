@@ -84,13 +84,36 @@
     'sb_publishable_Sr6YB54aCIQVdvhdrNWlSA_PMjlAdMG'
   );
   // clicou no link do e-mail de redefinição de senha — abre o modal de trocar senha
-  sb.auth.onAuthStateChange((event) => {
-    if(event === 'PASSWORD_RECOVERY'){
-      document.getElementById('recoveryModal').classList.add('open');
+  // O app recarrega sozinho na 1ª visita (service worker) e isso apagava o evento PASSWORD_RECOVERY: a pessoa entrava
+  // pelo link mas a tela de nova senha nunca abria. Por isso o "veio de um link de recuperação" fica guardado na sessão.
+  const PRIME_REC_KEY = 'prime_recovery';
+  let primeRecErro = '';
+  try{
+    if(/type=recovery/.test(location.hash)) sessionStorage.setItem(PRIME_REC_KEY, '1');
+    if(/error_code=|error=access_denied/.test(location.hash)){
+      primeRecErro = 'Esse link de redefinição expirou ou já foi usado (alguns e-mails abrem o link sozinhos antes de você). Peça outro em "Esqueci a senha" e abra direto no navegador.';
+      history.replaceState(null, '', location.pathname);
     }
+  }catch(e){}
+  function primeAbrirRecuperacao(msg){
+    const abrir = () => {
+      const m = document.getElementById('recoveryModal'); if(!m) return;
+      m.classList.add('open');
+      if(msg){
+        const err = document.getElementById('rc-err'); err.textContent = msg; err.style.display = 'block';
+        ['rc-pass1','rc-pass2','rc-submit'].forEach(id => { const el = document.getElementById(id); if(el) el.style.display = 'none'; });
+      }
+    };
+    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', abrir); else abrir();
+  }
+  sb.auth.onAuthStateChange((event) => {
+    if(event === 'PASSWORD_RECOVERY') primeAbrirRecuperacao();
   });
+  if(primeRecErro) primeAbrirRecuperacao(primeRecErro);
+  else { try{ if(sessionStorage.getItem(PRIME_REC_KEY)) sb.auth.getSession().then(({data}) => { if(data && data.session) primeAbrirRecuperacao(); }); }catch(e){} }
   function closeRecoveryModal(){
     document.getElementById('recoveryModal').classList.remove('open');
+    try{ sessionStorage.removeItem(PRIME_REC_KEY); }catch(e){}
     sb.auth.signOut();
   }
   async function caSubmitNewPassword(){
@@ -106,6 +129,7 @@
     ok.style.display = 'block';
     p1.value = ''; p2.value = '';
     history.replaceState(null, '', window.location.pathname);
+    try{ sessionStorage.removeItem(PRIME_REC_KEY); }catch(e){}
     setTimeout(closeRecoveryModal, 1800);
   }
   // Fase 5 — notificações push. Chave pública VAPID, segura de expor (só prova que o servidor certo assinou o pedido).
@@ -119,6 +143,7 @@
       if(primeSwRefreshing) return;
       if(document.getElementById('ba-confirm-link')) return;   // confirmando um agendamento: não interrompe
       if(document.getElementById('ca-signup-link')) return;   // cliente preenchendo o cadastro: não perde o que digitou
+      try{ if(sessionStorage.getItem('prime_recovery')) return; }catch(e){}   // trocando a senha pelo link do e-mail: não recarrega
       primeSwRefreshing = true;
       window.location.reload();
     });
