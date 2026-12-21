@@ -1297,7 +1297,13 @@ function primeSkeletonThen(containerIds, rowsByContainer, renderFn, ms){
 
 // resolve o horário efetivo de um barbeiro num dia da semana, considerando folga/horário customizado dele
 // barber.hours: ausente = herda o horário da loja; null = folga nesse dia; [abre,fecha] = horário próprio
+// weekday pode ser o número do dia da semana OU uma data 'AAAA-MM-DD': com data vale a escala do dia (feriado), se houver
 function resolveBarberHours(barber, weekday){
+  if(typeof weekday==='string'){
+    const esc = primeAgendaCfg.escala && primeAgendaCfg.escala[weekday];
+    if(esc){ const r = barber && esc[barber.id]; return r && r.works ? [r.open, r.close] : null; }
+    weekday = new Date(weekday+'T12:00:00').getDay();
+  }
   const shop = HORARIOS[weekday];
   if(!shop) return null;
   if(!barber || !barber.hours || !(weekday in barber.hours)) return shop;
@@ -1553,19 +1559,21 @@ function primeWizardBarber(){
   return roster.find(b=>b.id===state.barberId) || null;
 }
 // Janela do agendamento (agenda_config), dias com pagamento antecipado (payment_rules) e interruptor do Pix online
-let primeAgendaCfg = { horizon:30, openUntil:null, openLabel:null, rules:[], pix:false, closed:{}, loaded:false };
+let primeAgendaCfg = { horizon:30, openUntil:null, openLabel:null, rules:[], pix:false, closed:{}, escala:{}, loaded:false };
 async function primeLoadAgendaCfg(){
   if(primeAgendaCfg.loaded) return;
   try{
-    const [c, r, st, cl] = await Promise.all([
+    const [c, r, st, cl, es] = await Promise.all([
       sb.from('agenda_config').select('horizon_days,open_until,open_label').maybeSingle(),
       sb.from('payment_rules').select('label,start_day,end_day').eq('active', true),
       sb.from('payment_settings').select('online_pix_enabled').maybeSingle(),
-      sb.from('shop_closed_days').select('day,reason')   // dias em que a barbearia fecha (feriado): o dia nem aparece pra marcar
+      sb.from('shop_closed_days').select('day,reason'),   // dias em que a barbearia fecha (feriado): o dia nem aparece pra marcar
+      sb.from('shop_day_schedule').select('day,barber_id,works,open_time,close_time').gte('day', primeLocalDate())   // escala de feriado: quem trabalha e em que horário
     ]);
+    const escala = {}; ((es && es.data) || []).forEach(x=>{ (escala[x.day] = escala[x.day] || {})[x.barber_id] = { works:!!x.works, open:x.open_time, close:x.close_time }; });
     const closed = {}; ((cl && cl.data) || []).forEach(x=>{ closed[x.day] = x.reason || 'Fechado'; });
     primeAgendaCfg = { horizon: (c.data && c.data.horizon_days) || 30, openUntil: (c.data && c.data.open_until) || null, openLabel: (c.data && c.data.open_label) || null,
-      rules: (r.data||[]).map(x=>({label:x.label, start:x.start_day, end:x.end_day})), pix: !!(st.data && st.data.online_pix_enabled), closed, loaded:true };
+      rules: (r.data||[]).map(x=>({label:x.label, start:x.start_day, end:x.end_day})), pix: !!(st.data && st.data.online_pix_enabled), closed, escala, loaded:true };
     if(typeof buildDays==='function') buildDays();
   }catch(e){ console.error('agenda_config', e); }
 }
@@ -1591,7 +1599,8 @@ function buildDays(){
   for(let d=1; d<=diasMes; d++){
     const iso = `${y}-${pad(m)}-${pad(d)}`, dow = new Date(y,m-1,d).getDay();
     const fechado = primeAgendaCfg.closed && primeAgendaCfg.closed[iso];
-    const ok = iso>=hoje && iso<=max && !fechado && !!HORARIOS[dow] && !(barber && !resolveBarberHours(barber, dow));
+    const escDia = primeAgendaCfg.escala && primeAgendaCfg.escala[iso];
+    const ok = iso>=hoje && iso<=max && !fechado && (!!HORARIOS[dow] || !!escDia) && (barber ? !!resolveBarberHours(barber, iso) : (!escDia || Object.values(escDia).some(r=>r.works)));
     const pag = primeDiaExigePagamento(iso); if(pag && ok) temPag = true;
     if(ok) h += `<button type="button" class="chip cal-d${pag?' pay':''}${state.day===iso?' active':''}" data-iso="${iso}" data-label="${DIAS[dow]} ${pad(d)}/${pad(m)}">${d}</button>`;
     else h += `<button type="button" class="cal-d off" disabled tabindex="-1"${fechado?` title="${String(fechado).replace(/"/g,'&quot;')}"`:''}>${d}</button>`;
@@ -1747,7 +1756,7 @@ async function buildTimes(){
   if(!state.day){ box.innerHTML=''; return; }
   await primeEnsureBarberRoster();
   const dia = state.day, d=new Date(dia+'T12:00:00');
-  if(!HORARIOS[d.getDay()]){ box.innerHTML=''; return; }
+  if(!HORARIOS[d.getDay()] && !(primeAgendaCfg.escala && primeAgendaCfg.escala[dia])){ box.innerHTML=''; return; }
   const now=new Date(); const isToday = dia===primeLocalDate(now);
   const [dayAppts, dayBlocks, reservas] = await Promise.all([primeFetchDayAppointments(dia), primeFetchDayBlocks(dia), primeFetchReservas(dia)]);
   if(dia!==state.day) return;   // trocou de dia enquanto carregava
@@ -1755,7 +1764,7 @@ async function buildTimes(){
   const roster = typeof primeGetBarberRoster==='function' ? primeGetBarberRoster() : [];
   const quem = escolhido ? roster.filter(b=>b.id===escolhido.id) : roster;
   const dur = primeDuracaoServicos(state.services);
-  const livresSem = primeHorariosLivres(quem, d.getDay(), dur, dayAppts, dayBlocks);
+  const livresSem = primeHorariosLivres(quem, dia, dur, dayAppts, dayBlocks);
   // "reservando" = o horário cruza de verdade com a reserva de outra pessoa (a regra do buraco só vale pra agendamentos fechados)
   const outros = reservas.filter(r=>!r.minha).map(r=>{ const s0 = primeHhmmToMin(r.time); return { barberId:r.barber_id, ini:s0, fim:s0+Number(r.duration||SLOT_MIN) }; });
   const livresCom = new Map();
@@ -1763,7 +1772,7 @@ async function buildTimes(){
   primeLivresAgora = livresCom;
   // horário já marcado: onde começa um atendimento do(s) barbeiro(s) e ninguém está livre, aparece com X (não dá pra escolher)
   const marcados = new Set();
-  quem.forEach(b=>{ const h = resolveBarberHours(b, d.getDay()); if(!h) return; const op = primeHhmmToMin(h[0]), cl = primeHhmmToMin(h[1]);
+  quem.forEach(b=>{ const h = resolveBarberHours(b, dia); if(!h) return; const op = primeHhmmToMin(h[0]), cl = primeHhmmToMin(h[1]);
     primeOcupadosDoBarbeiro(b, dayAppts, []).forEach(([s0])=>{ if(s0 >= op && s0 < cl && !livresSem.has(s0)) marcados.add(s0); }); });
   box.innerHTML='';
   let slotCount = 0, heldCount = 0, takenCount = 0, minhaVisivel = false;
@@ -6020,6 +6029,7 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
           <button class="ba-btn ghost" data-sub="cupons" onclick="baGestaoTab('cupons')" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.72rem">Cupons</button>
           <button class="ba-btn ghost" data-sub="instagram" onclick="baGestaoTab('instagram')" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.72rem">Instagram</button>
           <button class="ba-btn ghost" data-sub="financeiro" onclick="baGestaoTab('financeiro')" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.72rem">Financeiro</button>
+          <button class="ba-btn ghost" data-sub="feriados" onclick="baGestaoTab('feriados')" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.72rem">Feriados</button>
           <button class="ba-btn ghost" data-sub="novidades" onclick="baGestaoTab('novidades')" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.72rem">Novidades</button>
           <button class="ba-btn ghost" data-sub="crm" onclick="baGestaoTab('crm')" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.72rem">CRM</button>
           <button class="ba-btn ghost" data-sub="ia" onclick="baGestaoTab('ia')" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.72rem">IA</button>
@@ -6141,6 +6151,41 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
             <button class="ba-btn" style="width:auto;max-width:none;padding:.5rem .9rem;margin:0;font-size:.68rem" onclick="baAddInstagramPost()">Adicionar</button>
           </div>
           <p class="ba-err" id="ba-instagram-err" style="display:none;margin-top:.5rem"></p>
+        </div>
+
+        <div class="ba-card" id="ba-feriados-config" style="display:none">
+          <div class="ba-slabel" style="margin-top:0">Feriados e escala</div>
+          <p style="color:var(--prata-dim);font-size:.8rem;margin-bottom:.9rem">Marque se a barbearia abre em cada feriado e quem trabalha (com o horário). O site e a agenda seguem essa escala; dia "Fechado" some do calendário de agendamento.</p>
+          <div id="ba-fer-lista"></div>
+          <div style="display:flex;gap:.5rem;margin-top:.8rem;flex-wrap:wrap;align-items:center">
+            <input type="date" id="ba-fer-novo" class="add-input" style="width:auto">
+            <button class="ba-btn ghost" style="width:auto;max-width:none;padding:.45rem .9rem;margin:0;font-size:.7rem" onclick="baFerAbrirNovo()">Adicionar outro dia</button>
+          </div>
+        </div>
+        <div id="ba-fer-modal" style="display:none;position:fixed;inset:0;z-index:9999;background:rgba(5,8,6,.78);align-items:center;justify-content:center;padding:1rem" onclick="if(event.target===this)baFerFechar()">
+          <div style="width:100%;max-width:520px;max-height:92vh;overflow:auto;background:linear-gradient(180deg,#1d221e,#161a17);border:1px solid var(--dourado-dim);border-radius:20px;box-shadow:0 24px 60px rgba(0,0,0,.55)">
+            <div style="padding:1.1rem 1.2rem .9rem;border-bottom:1px solid var(--hair);display:flex;gap:.9rem;align-items:center">
+              <div id="ba-fer-m-data" style="min-width:54px;text-align:center;border:1px solid var(--hair);border-radius:10px;padding:.3rem 0;background:var(--verde-noite);font-family:var(--font-display);font-weight:700;font-size:1.15rem"></div>
+              <div style="flex:1"><div id="ba-fer-m-nome" style="font-family:var(--font-display);font-weight:700;color:var(--dourado-claro);font-size:1.05rem"></div><div id="ba-fer-m-sub" style="color:var(--prata-dim);font-size:.78rem"></div></div>
+              <button type="button" onclick="baFerFechar()" aria-label="Fechar" style="background:none;border:0;color:var(--prata-dim);font-size:1.5rem;cursor:pointer">×</button>
+            </div>
+            <div style="padding:1rem 1.2rem">
+              <div style="font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:var(--prata-dim);margin-bottom:.45rem">A barbearia abre?</div>
+              <div id="ba-fer-seg" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;background:var(--verde-noite);border:1px solid var(--hair);border-radius:14px;padding:4px;margin-bottom:1rem"></div>
+              <div id="ba-fer-escala">
+                <div style="font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:var(--prata-dim);margin-bottom:.45rem">Atalhos</div>
+                <div id="ba-fer-pre" style="display:flex;gap:.45rem;flex-wrap:wrap;margin-bottom:.9rem"></div>
+                <div style="font-size:.66rem;letter-spacing:.14em;text-transform:uppercase;color:var(--prata-dim);margin-bottom:.45rem">Quem trabalha</div>
+                <div id="ba-fer-rows" style="display:flex;flex-direction:column;gap:.5rem"></div>
+              </div>
+              <div id="ba-fer-aviso" style="margin-top:.9rem;font-size:.78rem;color:var(--prata-dim)"></div>
+              <p class="ba-err" id="ba-fer-err" style="display:none;margin-top:.6rem"></p>
+            </div>
+            <div style="padding:.9rem 1.2rem 1.1rem;border-top:1px solid var(--hair);display:flex;gap:.6rem;justify-content:flex-end">
+              <button class="ba-btn ghost" style="width:auto;max-width:none;padding:.55rem 1rem;margin:0;font-size:.74rem" onclick="baFerFechar()">Cancelar</button>
+              <button class="ba-btn" id="ba-fer-salvar" style="width:auto;max-width:none;padding:.55rem 1.1rem;margin:0;font-size:.74rem" onclick="baFerSalvar()">Salvar escala</button>
+            </div>
+          </div>
         </div>
 
         <div class="ba-card" id="ba-novidades-config" style="display:none">
@@ -8277,6 +8322,119 @@ async function baCorrigirVenda(i){
   if(error){ console.error('corrigir_barbeiro_venda', error); alert('Não foi possível trocar o barbeiro.'); return; }
   baRenderCorrigirVendas();
 }
+
+// ══ Feriados e escala (Gestão › Feriados): quem trabalha em cada feriado e em que horário ══
+let baFerDados = { fechados:{}, escala:{} }, baFerDia = null, baFerEst = null, baFerModo = 'abre';
+function baFerPascoa(y){ const a=y%19,b=Math.floor(y/100),c=y%100,d=Math.floor(b/4),e=b%4,f=Math.floor((b+8)/25),g=Math.floor((b-f+1)/3),h=(19*a+b-d-g+15)%30,i=Math.floor(c/4),k=c%4,l=(32+2*e+2*i-h-k)%7,m=Math.floor((a+11*h+22*l)/451),mes=Math.floor((h+l-7*m+114)/31),dia=((h+l-7*m+114)%31)+1; return new Date(y,mes-1,dia); }
+function baFerIso(d){ return primeLocalDate(d); }
+function baFerNacionais(){
+  const hoje = primeLocalDate(), out = {}, y0 = new Date().getFullYear();
+  const add = (d, nome)=>{ const iso = baFerIso(d); if(iso>=hoje) out[iso] = nome; };
+  for(const y of [y0, y0+1]){
+    [[0,1,'Ano Novo'],[3,21,'Tiradentes'],[4,1,'Dia do Trabalho'],[8,7,'Independência'],[9,12,'N. Sra. Aparecida'],[10,2,'Finados'],[10,15,'Proclamação da República'],[10,20,'Consciência Negra'],[11,25,'Natal']].forEach(([m,d,n])=>add(new Date(y,m,d), n));
+    const p = baFerPascoa(y), mv = (n)=>{ const x = new Date(p); x.setDate(x.getDate()+n); return x; };
+    add(mv(-47), 'Carnaval'); add(mv(-2), 'Sexta-feira Santa'); add(mv(60), 'Corpus Christi');
+  }
+  return out;
+}
+async function baFerCarregar(){
+  const hoje = primeLocalDate();
+  const [c, e] = await Promise.all([ sb.from('shop_closed_days').select('day,reason').gte('day', hoje), sb.from('shop_day_schedule').select('day,barber_id,works,open_time,close_time').gte('day', hoje) ]);
+  baFerDados = { fechados:{}, escala:{} };
+  ((c && c.data)||[]).forEach(x=>{ baFerDados.fechados[x.day] = x.reason || 'Fechado'; });
+  ((e && e.data)||[]).forEach(x=>{ (baFerDados.escala[x.day] = baFerDados.escala[x.day] || {})[x.barber_id] = { works:!!x.works, open:x.open_time, close:x.close_time }; });
+}
+async function baFerRender(){
+  const box = document.getElementById('ba-fer-lista'); if(!box) return;
+  box.innerHTML = '<p style="color:var(--prata-dim);font-size:.8rem">Carregando…</p>';
+  await baFerCarregar(); await primeEnsureBarberRoster();
+  const nac = baFerNacionais(), dias = {};
+  Object.keys(nac).forEach(d=>{ dias[d] = nac[d]; });
+  Object.keys(baFerDados.fechados).forEach(d=>{ dias[d] = dias[d] || baFerDados.fechados[d]; });
+  Object.keys(baFerDados.escala).forEach(d=>{ dias[d] = dias[d] || 'Dia especial'; });
+  const lista = Object.keys(dias).sort().slice(0, 30);
+  const roster = primeGetBarberRoster();
+  box.innerHTML = lista.map(d=>{
+    const dt = new Date(d+'T12:00:00'), esc = baFerDados.escala[d], fechado = baFerDados.fechados[d] !== undefined;
+    let tag = '<span style="color:var(--alerta);background:rgba(217,164,65,.14)">Definir</span>';
+    if(fechado) tag = '<span style="color:var(--erro);background:rgba(229,138,107,.14)">Fechado</span>';
+    else if(esc){ const n = Object.values(esc).filter(r=>r.works).length; tag = `<span style="color:var(--verde-neon);background:rgba(53,197,88,.13)">Escala · ${n} barb.</span>`; }
+    return `<div onclick="baFerAbrir('${d}')" style="display:flex;align-items:center;gap:.8rem;padding:.65rem .5rem;border-radius:12px;cursor:pointer;border:1px solid transparent" onmouseover="this.style.borderColor='var(--dourado-dim)'" onmouseout="this.style.borderColor='transparent'">
+      <div style="min-width:48px;text-align:center;border:1px solid var(--hair);border-radius:10px;padding:.2rem 0;background:var(--verde-noite)"><b style="display:block;font-family:var(--font-display);font-size:1.05rem">${String(dt.getDate()).padStart(2,'0')}</b><span style="font-size:.6rem;color:var(--prata-dim);text-transform:uppercase;letter-spacing:.1em">${['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][dt.getMonth()]}</span></div>
+      <div style="flex:1"><div style="font-weight:500">${primeEsc(dias[d])}</div><small style="color:var(--prata-dim)">${['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'][dt.getDay()]}</small></div>
+      <span style="font-size:.68rem;font-weight:600;padding:.2rem .6rem;border-radius:99px;white-space:nowrap">${tag}</span></div>`;
+  }).join('') || '<p style="color:var(--prata-dim);font-size:.8rem">Nenhum feriado à frente.</p>';
+}
+function baFerAbrirNovo(){ const v = document.getElementById('ba-fer-novo').value; if(!v){ alert('Escolha a data primeiro.'); return; } if(v < primeLocalDate()){ alert('Essa data já passou.'); return; } baFerAbrir(v); }
+function baFerAbrir(dia){
+  baFerDia = dia;
+  const dt = new Date(dia+'T12:00:00'), roster = primeGetBarberRoster().filter(b=>b.active!==false);
+  const nome = baFerNacionais()[dia] || baFerDados.fechados[dia] || 'Dia especial';
+  document.getElementById('ba-fer-m-data').innerHTML = `${String(dt.getDate()).padStart(2,'0')}<div style="font-family:var(--font-body);font-weight:400;font-size:.6rem;color:var(--prata-dim);text-transform:uppercase">${['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][dt.getMonth()]}</div>`;
+  document.getElementById('ba-fer-m-nome').textContent = nome;
+  document.getElementById('ba-fer-m-sub').textContent = ['Domingo','Segunda-feira','Terça-feira','Quarta-feira','Quinta-feira','Sexta-feira','Sábado'][dt.getDay()] + ' · como vai ser na barbearia?';
+  const esc = baFerDados.escala[dia], shop = HORARIOS[dt.getDay()] || ['09:00','18:00'];
+  baFerEst = {};
+  roster.forEach(b=>{ const r = esc && esc[b.id]; baFerEst[b.id] = r ? { on:r.works, a:r.open||shop[0], b:r.close||shop[1] } : { on: !esc, a:shop[0], b:shop[1] }; });
+  baFerModo = baFerDados.fechados[dia] !== undefined ? 'fecha' : 'abre';
+  document.getElementById('ba-fer-err').style.display = 'none';
+  baFerDesenhar();
+  document.getElementById('ba-fer-modal').style.display = 'flex';
+}
+function baFerFechar(){ document.getElementById('ba-fer-modal').style.display = 'none'; }
+function baFerPreset(p){
+  const dt = new Date(baFerDia+'T12:00:00'), shop = HORARIOS[dt.getDay()] || ['09:00','18:00'];
+  Object.values(baFerEst).forEach(s=>{ if(p==='limpar'){ s.on = false; return; } s.on = true; [s.a, s.b] = p==='normal' ? shop : p==='manha' ? [shop[0],'13:00'] : ['14:00', shop[1]]; });
+  baFerDesenhar();
+}
+function baFerDesenhar(){
+  const roster = primeGetBarberRoster().filter(b=>b.active!==false), fecha = baFerModo==='fecha';
+  const seg = (v, t, cor)=>`<button type="button" onclick="baFerModo='${v}';baFerDesenhar()" style="border:0;border-radius:10px;padding:.7rem;font:600 .85rem var(--font-body);cursor:pointer;background:${baFerModo===v?cor[0]:'transparent'};color:${baFerModo===v?cor[1]:'var(--prata-dim)'}">${t}</button>`;
+  document.getElementById('ba-fer-seg').innerHTML = seg('fecha','🔒 Fechada',['rgba(229,138,107,.18)','var(--erro)']) + seg('abre','✂️ Abre com escala',['rgba(53,197,88,.16)','var(--verde-neon)']);
+  document.getElementById('ba-fer-escala').style.display = fecha ? 'none' : '';
+  document.getElementById('ba-fer-pre').innerHTML = [['normal','Horário normal'],['manha','Só manhã'],['tarde','Só tarde'],['limpar','Ninguém']].map(([k,t])=>`<button type="button" onclick="baFerPreset('${k}')" style="font:500 .78rem var(--font-body);border:1px solid var(--hair);background:transparent;color:var(--prata);padding:.4rem .8rem;border-radius:99px;cursor:pointer">${t}</button>`).join('');
+  const horas = []; for(let h=7;h<=21;h++) for(const m of ['00','30']) horas.push(String(h).padStart(2,'0')+':'+m);
+  const sel = (id, k, v)=>`<select onchange="baFerEst['${id}'].${k}=this.value" style="background:var(--verde-noite);color:var(--prata);border:1px solid var(--hair);border-radius:8px;padding:.25rem .4rem;font-size:.8rem">${horas.map(h=>`<option${h===v?' selected':''}>${h}</option>`).join('')}</select>`;
+  document.getElementById('ba-fer-rows').innerHTML = roster.map(b=>{ const s = baFerEst[b.id]; if(!s) return '';
+    return `<div style="display:grid;grid-template-columns:36px 1fr auto;gap:.7rem;align-items:center;padding:.6rem .7rem;border:1px solid var(--hair);border-radius:14px;${s.on?'':'opacity:.6'}">
+      <div style="width:36px;height:36px;border-radius:50%;display:grid;place-items:center;background:var(--verde-prime);color:#fff;font-family:var(--font-display);font-weight:700;font-size:.8rem">${primeEsc((b.name||'?').slice(0,1))}</div>
+      <div><div style="font-weight:600">${primeEsc(b.name||'')}</div>${s.on?`<div style="display:flex;gap:.35rem;align-items:center;margin-top:.3rem">${sel(b.id,'a',s.a)}<span style="color:var(--prata-dim);font-size:.75rem">até</span>${sel(b.id,'b',s.b)}</div>`:'<div style="color:var(--prata-dim);font-size:.75rem">Folga</div>'}</div>
+      <button type="button" aria-label="Trabalha" onclick="baFerEst['${b.id}'].on=!baFerEst['${b.id}'].on;baFerDesenhar()" style="width:46px;height:26px;border-radius:99px;border:0;position:relative;cursor:pointer;background:${s.on?'var(--verde-prime)':'#2b312c'}"><i style="position:absolute;top:3px;left:${s.on?'23':'3'}px;width:20px;height:20px;border-radius:50%;background:${s.on?'var(--verde-neon)':'#aab2ab'}"></i></button></div>`; }).join('');
+  document.getElementById('ba-fer-aviso').innerHTML = fecha ? (baCurrentRole==='admin' ? '🔒 Fechado o dia todo: o site não oferece esse dia.' : '🔒 Todos ficam de folga nesse dia.') : '';
+  // avisa se já tem cliente marcado (carrega em segundo plano)
+  baFerConferirMarcados();
+}
+async function baFerConferirMarcados(){
+  const dia = baFerDia; if(!dia) return;
+  const { data } = await sb.from('appointments').select('id,barber_id,status').eq('day', dia).in('status', ['pendente','confirmado']);
+  if(dia !== baFerDia) return;
+  const folga = (data||[]).filter(a=>{ const s = baFerEst && baFerEst[a.barber_id]; return baFerModo==='fecha' || (s && !s.on); }).length;
+  const el = document.getElementById('ba-fer-aviso');
+  if(folga && el) el.innerHTML += `<div style="margin-top:.4rem;color:var(--alerta)">⚠️ ${folga} cliente${folga>1?'s':''} já ${folga>1?'têm':'tem'} horário marcado com quem ficará de folga (ou no dia fechado). Remarque ou avise ${folga>1?'essas pessoas':'a pessoa'}.</div>`;
+}
+async function baFerSalvar(){
+  const err = document.getElementById('ba-fer-err'), btn = document.getElementById('ba-fer-salvar'); err.style.display = 'none';
+  const dia = baFerDia, admin = baCurrentRole==='admin', fecha = baFerModo==='fecha';
+  const roster = primeGetBarberRoster().filter(b=>b.active!==false);
+  if(!fecha){ for(const b of roster){ const s = baFerEst[b.id]; if(s && s.on && !(s.a < s.b)){ err.textContent = `O horário de ${b.name} precisa começar antes de terminar.`; err.style.display = 'block'; return; } } }
+  if(!fecha && !roster.some(b=>baFerEst[b.id] && baFerEst[b.id].on) && !confirm('Ninguém vai trabalhar nesse dia. O dia ficará sem horários. Continuar?')) return;
+  btn.disabled = true;
+  try{
+    if(fecha && admin){
+      const nome = baFerNacionais()[dia] || baFerDados.fechados[dia] || 'Fechado';
+      let r = await sb.from('shop_closed_days').upsert({ day:dia, reason:nome }); if(r.error) throw r.error;
+      r = await sb.from('shop_day_schedule').delete().eq('day', dia); if(r.error) throw r.error;
+    } else {
+      if(admin){ const r0 = await sb.from('shop_closed_days').delete().eq('day', dia); if(r0.error) throw r0.error; }
+      let r = await sb.from('shop_day_schedule').delete().eq('day', dia); if(r.error) throw r.error;
+      const linhas = roster.map(b=>{ const s = baFerEst[b.id]; const on = !fecha && s && s.on; return { day:dia, barber_id:b.id, works:on, open_time:on?s.a:null, close_time:on?s.b:null }; });
+      r = await sb.from('shop_day_schedule').insert(linhas); if(r.error) throw r.error;
+    }
+    primeAgendaCfg.loaded = false; if(typeof primeLoadAgendaCfg==='function') primeLoadAgendaCfg();
+    baFerFechar(); baFerRender();
+  }catch(e){ console.error('baFerSalvar', e); err.textContent = 'Não foi possível salvar. Tente de novo.'; err.style.display = 'block'; }
+  finally{ btn.disabled = false; }
+}
 function baGestaoTab(sub){
   document.querySelectorAll('#ba-screen-gestao [data-sub]').forEach(b=>b.classList.toggle('active', b.dataset.sub===sub));
   document.getElementById('ba-admin-panel').style.display = sub==='equipe' ? 'block' : 'none';
@@ -8289,6 +8447,8 @@ function baGestaoTab(sub){
   document.getElementById('ba-ia-config').style.display = sub==='ia' ? 'block' : 'none';
   document.getElementById('ba-crm-config').style.display = sub==='crm' ? 'block' : 'none';
   document.getElementById('ba-novidades-config').style.display = sub==='novidades' ? 'block' : 'none';
+  document.getElementById('ba-feriados-config').style.display = sub==='feriados' ? 'block' : 'none';
+  if(sub==='feriados') baFerRender();
   if(sub==='novidades') baNovAdminRender();
   if(sub==='crm') baRenderCrm();
   if(sub==='ia'){ baIaPopularRecarga(); baIaRender(); }
