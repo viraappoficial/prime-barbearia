@@ -1523,7 +1523,8 @@ function primeRenderServiceChips(){
   if(!box || !catsBox) return;
   wRenderPlanoCard();
   const cats = [...primeSvcCategoriesInOrder(), 'planos'];
-  if(!cats.includes(wServiceCat)) wServiceCat = cats[0] || 'servico';
+  // serviços ainda carregando (ex.: link ?agendar): só existe 'planos' na lista, então não troca de aba — fica em Serviços
+  if(!cats.includes(wServiceCat) && primeServicesCache.length) wServiceCat = cats[0] || 'servico';
   catsBox.innerHTML = cats.map(cat=>
     `<button class="wsvc-cat${cat===wServiceCat?' active':''}" data-cat="${cat}">${cat==='planos'?'Planos':primeSvcCatLabel(cat)}</button>`
   ).join('');
