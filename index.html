@@ -4286,6 +4286,8 @@ async function caSalvarTelefone(){
 })();
 // abre o wizard direto quando o link é ?agendar
 if(document.documentElement.classList.contains('modo-agendar')) openModal();
+// endereço fixo da Política de Privacidade (o Google pede uma URL): primebarbearia.app.br/?privacidade
+if(/[?&]privacidade(=|&|$)/.test(location.search)) openPrivacyModal();
 document.querySelectorAll('[data-open-login]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();caOpen()}));
 document.querySelectorAll('[data-open-account]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();caOpen();caTab('home');}));
 addEventListener('keydown',e=>{if(e.key==='Escape')caClose()});
