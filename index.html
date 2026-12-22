@@ -87,10 +87,16 @@
   // O app recarrega sozinho na 1ª visita (service worker) e isso apagava o evento PASSWORD_RECOVERY: a pessoa entrava
   // pelo link mas a tela de nova senha nunca abria. Por isso o "veio de um link de recuperação" fica guardado na sessão.
   const PRIME_REC_KEY = 'prime_recovery';
+  // link só de agendamento (primebarbearia.app.br/?agendar): marca cedo pra landing não piscar atrás do wizard
+  try{ if(/[?&]agendar(=|&|$)/.test(location.search)) document.documentElement.classList.add('modo-agendar'); }catch(e){}
   let primeRecErro = '';
   try{
     if(/type=recovery/.test(location.hash)) sessionStorage.setItem(PRIME_REC_KEY, '1');
-    if(/error_code=|error=access_denied/.test(location.hash)){
+    if(/error_code=|error=access_denied|error_description=/.test(location.hash) && sessionStorage.getItem('prime_oauth')){
+      // voltou do Google com erro (cancelou ou deu problema): não é link de senha
+      sessionStorage.removeItem('prime_oauth'); sessionStorage.setItem('prime_oauth_erro', '1');
+      history.replaceState(null, '', location.pathname);
+    } else if(/error_code=|error=access_denied/.test(location.hash)){
       primeRecErro = 'Esse link de redefinição expirou ou já foi usado (alguns e-mails abrem o link sozinhos antes de você). Peça outro em "Esqueci a senha" e abra direto no navegador.';
       history.replaceState(null, '', location.pathname);
     }
@@ -1347,9 +1353,10 @@ const steps = [...document.querySelectorAll('.wstep')];
 const labels = ["Escolha o serviço","Escolha o barbeiro","Escolha o dia","Escolha o horário","Seus dados"];
 
 function openModal(){ modal.classList.add('open'); document.body.style.overflow='hidden'; buildDays(); primeRenderServiceChips(); if(primeIsLoggedIn() && typeof caCarregaPlanoReal==='function') caCarregaPlanoReal().then(()=>{ primeRenderServiceChips(); render(); }); }
-function closeModal(){ if(!pendingBooking){ state.reagendarDe = null; if(typeof primeLiberarReserva==='function') primeLiberarReserva(); } modal.classList.remove('open'); const appOpen = document.querySelector('#clientApp.open,#barberApp.open'); if(!appOpen) document.body.style.overflow=''; }
+function primeSairModoAgendar(){ if(!document.documentElement.classList.contains('modo-agendar')) return; document.documentElement.classList.remove('modo-agendar'); try{ history.replaceState(null,'',location.pathname+location.hash); }catch(e){} }
+function closeModal(){ if(!pendingBooking){ primeSairModoAgendar(); state.reagendarDe = null; if(typeof primeLiberarReserva==='function') primeLiberarReserva(); } modal.classList.remove('open'); const appOpen = document.querySelector('#clientApp.open,#barberApp.open'); if(!appOpen) document.body.style.overflow=''; }
 function closeAuthPrompt(){ document.getElementById('authPromptModal').classList.remove('open'); }
-function dismissAuthPrompt(){ pendingBooking=null; pendingProductCatalog=false; closeAuthPrompt(); }
+function dismissAuthPrompt(){ primeSairModoAgendar(); pendingBooking=null; pendingProductCatalog=false; closeAuthPrompt(); }
 function authPromptGo(kind){
   closeAuthPrompt();
   caOpen();
@@ -2174,6 +2181,11 @@ render();
 #clientApp .ca-field.invalid input{border-color:var(--erro)}
 #clientApp .ca-btn{width:100%;border:none;font-family:var(--font-body);font-weight:500;font-size:.82rem;letter-spacing:.18em;text-transform:uppercase;padding:1rem;cursor:pointer;background:var(--verde-prime);color:#fff;box-shadow:0 0 20px rgba(53,197,88,.22);margin-top:.5rem}
 #clientApp .ca-btn:active{background:var(--verde-neon);color:var(--verde-noite)}
+#clientApp .ca-btn.ghost.ca-google{display:flex;align-items:center;justify-content:center;gap:.6rem;background:#fff;color:#1f1f1f;border:none;margin-bottom:.2rem}
+#clientApp .ca-btn.ghost.ca-google:active{background:#e8e8e8;color:#1f1f1f}
+#clientApp .ca-ou{display:flex;align-items:center;gap:.8rem;margin:.9rem 0;color:var(--prata-dim);font-size:.72rem;letter-spacing:.14em;text-transform:uppercase}
+#clientApp .ca-ou::before,#clientApp .ca-ou::after{content:'';flex:1;height:1px;background:var(--hair)}
+html.modo-agendar #bookingModal.open,html.modo-agendar #authPromptModal.open{background:var(--verde-noite);backdrop-filter:none}
 #clientApp .ca-btn.ghost{background:none;border:1px solid var(--dourado-dim);color:var(--prata-dim);box-shadow:none}
 #clientApp .ca-btn.ghost:active{background:rgba(198,167,94,.12);color:var(--prata)}
 #clientApp .ca-signup{margin-top:1.6rem;font-size:.82rem;color:var(--prata-dim)}
@@ -2419,7 +2431,9 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
 
       <div id="ca-login-form">
         <div class="ca-form-title">Entrar na sua conta</div>
-        <div class="ca-field" id="ca-f-email"><label>E-mail</label><input type="email" id="ca-email" placeholder="seu@email.com" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('ca-pass').focus();}"><span class="err">Digite um e-mail válido</span></div>
+        <button type="button" class="ca-btn ghost ca-google" onclick="caGoogle()"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 019.5 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A24 24 0 000 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg> Continuar com Google</button>
+        <div class="ca-ou"><span>ou</span></div>
+                <div class="ca-field" id="ca-f-email"><label>E-mail</label><input type="email" id="ca-email" placeholder="seu@email.com" autocomplete="off" onkeydown="if(event.key==='Enter'){event.preventDefault();document.getElementById('ca-pass').focus();}"><span class="err">Digite um e-mail válido</span></div>
         <div class="ca-field" id="ca-f-pass"><label>Senha</label><input type="password" id="ca-pass" placeholder="••••••••" onkeydown="if(event.key==='Enter'){event.preventDefault();primeBtnLoading(this.closest('#ca-login-form').querySelector('.ca-btn'),400);caLogin();}"><span class="err">Mínimo de 6 caracteres</span></div>
         <button class="ca-btn" onclick="primeBtnLoading(this,400);caLogin()">Entrar</button>
         <p class="ca-login-err" id="ca-login-err" style="display:none;color:var(--erro);font-size:.82rem;margin-top:.8rem">E-mail ou senha incorretos.</p>
@@ -2429,7 +2443,10 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
 
       <div id="ca-signup-form" style="display:none">
         <div class="ca-form-title">Criar sua conta</div>
-        <div class="ca-field" id="ca-f-su-nome"><label>Nome</label><input type="text" id="ca-su-nome" placeholder="Seu nome"><span class="err">Digite seu nome</span></div>
+        <button type="button" class="ca-btn ghost ca-google" onclick="caGoogle()"><svg viewBox="0 0 48 48" width="18" height="18" aria-hidden="true"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.6l6.8-6.8C35.9 2.4 30.4 0 24 0 14.6 0 6.5 5.4 2.6 13.2l7.9 6.1C12.4 13.6 17.7 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v9h12.7c-.6 3-2.3 5.5-4.8 7.2l7.6 5.9c4.4-4.1 7-10.1 7-17.6z"/><path fill="#FBBC05" d="M10.5 28.7A14.5 14.5 0 019.5 24c0-1.6.3-3.2.8-4.7l-7.9-6.1A24 24 0 000 24c0 3.9.9 7.5 2.6 10.8l7.9-6.1z"/><path fill="#34A853" d="M24 48c6.5 0 11.9-2.1 15.9-5.8l-7.6-5.9c-2.1 1.4-4.9 2.3-8.3 2.3-6.3 0-11.6-4.1-13.5-9.8l-7.9 6.1C6.5 42.6 14.6 48 24 48z"/></svg> Continuar com Google</button>
+        <div class="ca-ou"><span>ou</span></div>
+        <p style="font-size:.72rem;color:var(--prata-dim);text-align:center;margin:-.2rem 0 1rem;line-height:1.5">Com o Google é mais rápido: a gente só pede seu telefone depois.</p>
+                <div class="ca-field" id="ca-f-su-nome"><label>Nome</label><input type="text" id="ca-su-nome" placeholder="Seu nome"><span class="err">Digite seu nome</span></div>
         <div class="ca-field" id="ca-f-su-email"><label>E-mail</label><input type="email" id="ca-su-email" placeholder="seu@email.com" autocomplete="off"><span class="err">Digite um e-mail válido</span></div>
         <div class="ca-field" id="ca-f-su-pass"><label>Senha</label><input type="password" id="ca-su-pass" placeholder="••••••••"><span class="err">Mínimo de 6 caracteres</span></div>
         <div class="ca-row">
@@ -2448,6 +2465,26 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
         <button class="ca-btn" onclick="primeBtnLoading(this,400);caSignup()">Criar conta</button>
         <p class="ca-signup">Já tem conta? <a href="#" onclick="caShowLogin();return false">Entrar</a></p>
       </div>
+      </div>
+    </div>
+
+    <!-- COMPLETAR CADASTRO (depois do Google) -->
+    <div class="screen ca-login" id="ca-screen-phone">
+      <div class="ca-login-inner">
+        <div class="ca-form-title" id="ca-ph-title">Falta só o telefone</div>
+        <p style="font-size:.84rem;color:var(--prata-dim);text-align:center;line-height:1.5;margin-bottom:1.2rem">Usamos o número do WhatsApp pra confirmar e lembrar dos seus horários e pra reconhecer seu plano quando você falar com a gente.</p>
+        <div class="ca-field" id="ca-f-ph-phone"><label>Telefone (WhatsApp)</label><input type="tel" id="ca-ph-phone" placeholder="(44) 90000-0000" onblur="caCheckPrecadastroGoogle()"><span class="err">Telefone válido</span></div>
+        <p id="ca-ph-precadastro" style="display:none;background:rgba(53,197,88,.12);border:1px solid var(--verde-neon);border-radius:6px;padding:.7rem .9rem;font-size:.8rem;color:var(--prata);margin:0 0 1rem;line-height:1.5">📋 Encontramos um atendimento anterior com esse telefone — a gente já traz seu histórico pra sua conta.</p>
+        <div id="ca-ph-novo">
+          <div class="ca-field"><label>Código de indicação (opcional)</label><input type="text" id="ca-ph-ref" placeholder="Ex: JOA4F9K" style="text-transform:uppercase"></div>
+          <label style="display:flex;align-items:flex-start;gap:.6rem;font-size:.78rem;color:var(--prata-dim);margin-bottom:1rem;cursor:pointer;line-height:1.5">
+            <input type="checkbox" id="ca-ph-consent" style="width:16px;height:16px;flex:none;margin-top:.15rem;accent-color:var(--verde-neon)">
+            <span>Li e concordo com a <a href="#" onclick="event.stopPropagation();openPrivacyModal();return false" style="color:var(--verde-neon)">Política de Privacidade</a>, incluindo o envio da confirmação e do lembrete dos meus agendamentos por WhatsApp.</span>
+          </label>
+        </div>
+        <p class="ca-login-err" id="ca-ph-err" style="display:none;color:var(--erro);font-size:.82rem"></p>
+        <button class="ca-btn" onclick="primeBtnLoading(this,400);caSalvarTelefone()">Continuar</button>
+        <p class="ca-signup"><a href="#" onclick="caLogout();return false">Sair</a></p>
       </div>
     </div>
 
@@ -3635,7 +3672,7 @@ document.getElementById('feedbackModal').addEventListener('click', e=>{ if(e.tar
 
 function caOpen(){document.getElementById('clientApp').classList.add('open');document.body.style.overflow='hidden'}
 function caClose(){document.getElementById('clientApp').classList.remove('open');document.body.style.overflow=''}
-function caBackToStart(){ pendingBooking=null; caClose(); }
+function caBackToStart(){ pendingBooking=null; primeSairModoAgendar(); caClose(); }
 function caShow(id){document.querySelectorAll('#clientApp .screen').forEach(s=>s.classList.remove('active'));document.getElementById(id).classList.add('active')}
 function caShowSignup(){document.getElementById('ca-login-form').style.display='none';document.getElementById('ca-signup-form').style.display='block'}
 function caShowLogin(){document.getElementById('ca-signup-form').style.display='none';document.getElementById('ca-login-form').style.display='block'}
@@ -4166,17 +4203,88 @@ async function caSignup(){
   }
   caEnter();
 }
+// ── Login com Google ──
+// Guarda o agendamento já escolhido antes de sair pro Google, pra não perder quando a pessoa voltar.
+async function caGoogle(){
+  try{
+    sessionStorage.setItem('prime_oauth', '1');
+    if(pendingBooking) sessionStorage.setItem('prime_pending_booking', JSON.stringify(pendingBooking));
+  }catch(e){}
+  const { error } = await sb.auth.signInWithOAuth({ provider:'google', options:{ redirectTo: window.location.origin + window.location.pathname } });
+  if(error){ try{ sessionStorage.removeItem('prime_oauth'); }catch(e){}; alert('Não foi possível entrar com o Google agora. Tente de novo ou use e-mail e senha.'); }
+}
+let caPhoneNovo = false;
+function caAskPhone(novo){
+  caPhoneNovo = !!novo;
+  caOpen();
+  document.getElementById('ca-ph-novo').style.display = novo ? '' : 'none';
+  document.getElementById('ca-ph-title').textContent = novo ? 'Quase lá! Falta o telefone' : 'Falta só o telefone';
+  caShow('ca-screen-phone');
+}
+async function caCheckPrecadastroGoogle(){
+  const digits = document.getElementById('ca-ph-phone').value.replace(/\D/g,'');
+  const banner = document.getElementById('ca-ph-precadastro');
+  if(digits.length < 10){ banner.style.display='none'; return; }
+  const { data, error } = await sb.rpc('check_precadastro', { p_phone: digits });
+  banner.style.display = (!error && data) ? 'block' : 'none';
+}
+async function caSalvarTelefone(){
+  const ph = document.getElementById('ca-ph-phone'), f = document.getElementById('ca-f-ph-phone'), err = document.getElementById('ca-ph-err');
+  err.style.display = 'none';
+  if(ph.value.replace(/\D/g,'').length < 10){ f.classList.add('invalid'); return; } else f.classList.remove('invalid');
+  if(caPhoneNovo && !document.getElementById('ca-ph-consent').checked){ err.textContent = 'Você precisa aceitar a Política de Privacidade pra continuar.'; err.style.display = 'block'; return; }
+  const acc = primeAccountCache;
+  if(!acc || !acc.id){ caLogout(); return; }
+  const { error } = await sb.from('clients').update({ phone: ph.value.trim() }).eq('id', acc.id);
+  if(error){ err.textContent = 'Não foi possível salvar o telefone. Tente de novo.'; err.style.display = 'block'; return; }
+  acc.phone = ph.value.trim();
+  const { data: linkedCount } = await sb.rpc('link_precadastro');
+  if(linkedCount) alert('Encontramos seu histórico de atendimentos anteriores e já vinculamos à sua conta! 🎉');
+  const refCode = (document.getElementById('ca-ph-ref').value || '').trim().toUpperCase();
+  if(caPhoneNovo && refCode){
+    const owner = await primeFindReferralOwner(refCode);
+    if(owner && owner.id !== acc.id) await primeCreateReferral(owner.id, acc.id);
+  }
+  caEnter();
+}
 (async function primeBootstrapAuth(){
   const { data:{ session } } = await sb.auth.getSession();
+  const voltouDoGoogle = (() => { try{ return !!sessionStorage.getItem('prime_oauth'); }catch(e){ return false; } })();
+  let erroGoogle = false;
+  try{ erroGoogle = !!sessionStorage.getItem('prime_oauth_erro'); sessionStorage.removeItem('prime_oauth_erro'); }catch(e){}
+  if(voltouDoGoogle){
+    try{
+      sessionStorage.removeItem('prime_oauth');
+      const pb = sessionStorage.getItem('prime_pending_booking');
+      if(pb && !pendingBooking) pendingBooking = JSON.parse(pb);
+      sessionStorage.removeItem('prime_pending_booking');
+    }catch(e){}
+  }
+  if(erroGoogle){ caOpen(); alert('Não deu pra entrar com o Google. Tente de novo ou use e-mail e senha.'); }
   if(session){
-    const { data: profile } = await sb.from('clients').select('*').eq('id', session.user.id).single();
+    const user = session.user;
+    let { data: profile } = await sb.from('clients').select('*').eq('id', user.id).maybeSingle();
+    let novo = false;
+    const viaGoogle = ((user.app_metadata && user.app_metadata.providers) || []).includes('google');
+    if(!profile && viaGoogle){
+      // 1º acesso com Google: cria o cadastro a partir do nome e e-mail da conta Google (telefone vem na próxima tela)
+      const md = user.user_metadata || {};
+      const nome = (md.full_name || md.name || (user.email||'').split('@')[0] || 'Cliente').trim();
+      const ins = await sb.from('clients').insert({ id:user.id, email:user.email, name:nome }).select('*').maybeSingle();
+      profile = ins.data; novo = true;
+    }
     if(profile){
       primeAccountCache = { id:profile.id, email:profile.email, name:profile.name, phone:profile.phone,
         age:profile.age, instagram:profile.instagram, favoriteBarber:profile.favorite_barber, referralCode:profile.referral_code };
-      caEnter();
+      if(viaGoogle && !(profile.phone||'').replace(/\D/g,'').match(/^\d{10,}$/)) caAskPhone(novo);
+      else caEnter();
+      // link de agendamento aberto antes do login terminar: atualiza preços/plano do wizard
+      if(modal.classList.contains('open')){ try{ if(typeof caCarregaPlanoReal==='function') await caCarregaPlanoReal(); primeRenderServiceChips(); render(); }catch(e){} }
     }
   }
 })();
+// abre o wizard direto quando o link é ?agendar
+if(document.documentElement.classList.contains('modo-agendar')) openModal();
 document.querySelectorAll('[data-open-login]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();caOpen()}));
 document.querySelectorAll('[data-open-account]').forEach(b=>b.addEventListener('click',e=>{e.preventDefault();caOpen();caTab('home');}));
 addEventListener('keydown',e=>{if(e.key==='Escape')caClose()});
