@@ -4249,6 +4249,22 @@ async function caSalvarTelefone(){
   }
   caEnter();
 }
+// Telefone que veio no link do WhatsApp (?cadastro=TOKEN): quem recebeu o link no WhatsApp prova que o número é dele,
+// então não precisa pedir de novo (e o Google, que não manda telefone, não deixa a conta sem número). Local, com DDD.
+async function primeFoneDoLink(){
+  try{
+    const t = sessionStorage.getItem('prime_cadastro_token');
+    if(!t) return null;
+    const { data } = await sb.rpc('signup_link_info', { p_token:t });
+    const d = String((data && data.phone) || '').replace(/\D/g,'');
+    if(!d) return null;
+    if(d.startsWith('55') && (d.length===12 || d.length===13)){
+      const l = d.slice(2);
+      return l.length===10 ? l.slice(0,2)+'9'+l.slice(2) : l;
+    }
+    return (d.length===10 || d.length===11) ? d : null;
+  }catch(e){ return null; }
+}
 (async function primeBootstrapAuth(){
   const { data:{ session } } = await sb.auth.getSession();
   const voltouDoGoogle = (() => { try{ return !!sessionStorage.getItem('prime_oauth'); }catch(e){ return false; } })();
@@ -4272,8 +4288,13 @@ async function caSalvarTelefone(){
       // 1º acesso com Google: cria o cadastro a partir do nome e e-mail da conta Google (telefone vem na próxima tela)
       const md = user.user_metadata || {};
       const nome = (md.full_name || md.name || (user.email||'').split('@')[0] || 'Cliente').trim();
-      const ins = await sb.from('clients').insert({ id:user.id, email:user.email, name:nome }).select('*').maybeSingle();
+      const fone = await primeFoneDoLink();
+      const ins = await sb.from('clients').insert({ id:user.id, email:user.email, name:nome, ...(fone ? { phone:fone } : {}) }).select('*').maybeSingle();
       profile = ins.data; novo = true;
+    } else if(profile && viaGoogle && !(profile.phone||'').replace(/\D/g,'').match(/^\d{10,}$/)){
+      // conta que já existia (ex.: e-mail antigo) e ainda sem telefone: o número do link do WhatsApp preenche
+      const fone = await primeFoneDoLink();
+      if(fone){ const up = await sb.from('clients').update({ phone:fone }).eq('id', profile.id); if(!up.error) profile.phone = fone; }
     }
     if(profile){
       primeAccountCache = { id:profile.id, email:profile.email, name:profile.name, phone:profile.phone,
@@ -16866,12 +16887,35 @@ if(/^staff\./i.test(location.hostname)){
     if(error || !data){ console.error('signup_link_info', error); return card('⚠️', 'Não foi possível abrir agora', 'Verifique a internet e tente de novo.', { label:'Tentar de novo', run: load }); }
     if(!data.ok){ clearToken(); return card(...endCard(data.reason)); }
     info = data;
+    // quem já está logado (cliente antigo ou voltando do Google) só confirma com um toque, sem preencher nada
+    try{
+      const { data:{ session } } = await sb.auth.getSession();
+      if(session){ const ok = await confirmaLogado(session.user); if(ok) return; }
+    }catch(e){ console.error('confirmaLogado', e); }
     form();
+  }
+  async function confirmaLogado(user){
+    let { data: row } = await sb.from('clients').select('*').eq('id', user.id).maybeSingle();
+    if(!row){
+      // Google sem cadastro ainda: o bootstrap do site cria; aguarda um instante e tenta de novo
+      await new Promise(r=>setTimeout(r, 1500));
+      ({ data: row } = await sb.from('clients').select('*').eq('id', user.id).maybeSingle());
+      if(!row) return false;
+    }
+    primeAccountCache = { id:row.id, name:row.name, email:row.email, phone:row.phone, age:row.age, instagram:row.instagram, favoriteBarber:row.favorite_barber, referralCode:row.referral_code };
+    const { data: conf, error } = await sb.rpc('signup_link_confirm', { p_token: token });
+    if(error || !conf) return false;
+    clearToken();
+    if(conf.ok) { card('✅', 'Tudo certo!', `Seu agendamento está confirmado na sua conta.<br><br>${detail(conf)}`); return true; }
+    if(conf.reason === 'used') { card('👍', 'Esse link já foi usado', 'Seu agendamento já estava confirmado por aqui.'); return true; }
+    if(conf.reason === 'other_account') { card('🔒', 'Esse link é de outra conta', 'Esse agendamento pertence a outra conta. Saia e entre com a conta certa, ou fale com a barbearia pelo WhatsApp.'); return true; }
+    card(...endCard(conf.reason)); return true;
   }
   function endCard(reason){
     if(reason === 'used') return ['👍', 'Esse link já foi usado', 'Seu cadastro e seu agendamento já estão confirmados por aqui.'];
     if(reason === 'cancelled') return ['🚫', 'Esse agendamento foi cancelado', 'Se ainda quiser, é só agendar de novo pelo WhatsApp ou pelo site.'];
     if(reason === 'expired') return ['⌛', 'Link vencido', 'Esse link passou da validade. Agende de novo pelo WhatsApp ou pelo site.'];
+    if(reason === 'other_account') return ['🔒', 'Esse link é de outra conta', 'Esse agendamento pertence a outra conta. Entre com a conta certa ou fale com a barbearia pelo WhatsApp.'];
     return ['❓', 'Link inválido', 'Confira se copiou o link inteiro da mensagem.'];
   }
   const inputStyle = 'width:100%;padding:.7rem .8rem;border-radius:8px;border:1px solid var(--dourado);background:var(--verde-noite);color:var(--prata);font-size:.95rem;margin-top:.3rem';
@@ -16891,8 +16935,10 @@ if(/^staff\./i.test(location.hostname)){
         <span>Li e concordo com a <a href="#" onclick="event.stopPropagation();openPrivacyModal();return false" style="color:var(--verde-neon)">Política de Privacidade</a>, incluindo o uso dos meus dados pra viabilizar o agendamento e o envio da confirmação e do lembrete dos meus agendamentos por WhatsApp.</span></label>` : ''}
       <div id="cs-err" style="color:var(--erro);font-size:.82rem;line-height:1.5;margin-bottom:.8rem;${msg?'':'display:none'}">${primeEsc(msg||'')}</div>
       <button class="ba-btn" style="margin:0 0 .6rem;width:100%" id="cs-submit">${mode==='login' ? 'Entrar e confirmar' : 'Cadastrar e confirmar'}</button>
+      <button class="ba-btn ghost" style="margin:0 0 .6rem;width:100%" id="cs-google">Continuar com o Google</button>
       <button class="ba-btn ghost" style="margin:0;width:100%" id="cs-swap">${mode==='login' ? 'Quero criar uma conta nova' : 'Já tenho conta'}</button>`);
     document.getElementById('cs-submit').onclick = submit;
+    document.getElementById('cs-google').onclick = ()=>{ caGoogle(); };   // volta pra cá: o token fica na sessão e o telefone vem do link
     document.getElementById('cs-swap').onclick = ()=>{ mode = mode === 'login' ? 'signup' : 'login'; form(); };
   }
   async function submit(){

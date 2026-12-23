@@ -1,0 +1,4 @@
+-- Link do WhatsApp agora vai pra TODO cliente. signup_link_confirm:
+--  * só a própria conta confirma o agendamento de quem já tem conta (reason 'other_account');
+--  * guarda o telefone do link em clients.phone quando a conta ainda não tem (formato local com 9).
+-- (Aplicada no Supabase como "signup_link_confirm_salva_telefone".)
