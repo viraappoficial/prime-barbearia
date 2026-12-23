@@ -15772,7 +15772,7 @@ function baPdvWhenCheck(){
 // ── Planos: plano ativo do cliente e cobertura dos serviços da comanda ──
 // Qualquer corte vale 1 corte e qualquer barba vale 1 barba (services.conta_no_plano). O que o plano cobre sai a R$ 0,00 e vira
 // "uso de plano" (tipo próprio, fora de receita/comissão/ticket médio); o que não tem saldo é cobrado pelo preço avulso.
-const PLANO_REF = {corte:'Corte Social', barba:'Barba Express', sobrancelha:'Sobrancelha'};   // preço avulso de cada parte de um combo
+const PLANO_REF = {corte:'Corte Degradê', barba:'Barba Express', sobrancelha:'Sobrancelha'};   // preço avulso de cada parte de um combo
 let baPlanosCache = null, baPdvPlanoTok = 0;
 async function baFetchPlanos(){
   if(baPlanosCache) return baPlanosCache;
