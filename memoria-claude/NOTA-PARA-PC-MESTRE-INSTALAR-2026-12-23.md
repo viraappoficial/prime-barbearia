@@ -49,3 +49,8 @@ Regra do Gabriel: **nome do cadastro do Prime primeiro; sem cadastro, o nome do 
 - Site (já em master): `baZapTitleFor` e o título do painel do cliente no Zap usam `clients.name` antes de `wa_name`.
 - Bot (branch `claude/equipe-sem-freio`): `src/motor-agenda.ts` ganhou `nomeUtil()` — nome de perfil do WhatsApp com menos de 2 letras ("F", ".", emoji) não vira nome de agendamento; teste `test/nome-util.test.ts`. 211 testes verdes.
 - **PEDIDO:** `git pull`, `npm test`, rebuild com `bash ~/instalar-leo.sh` (gerar `~/bot-atual.tgz` com `git archive --format=tar.gz -o ~/bot-atual.tgz HEAD`). Mudança pequena e sem risco; não mexe em WAHA/waha2/n8n/portainer/caddy/`/mnt/hd`.
+
+## ATUALIZAÇÃO 23/12 (madrugada) — menu sem "Falar com a equipe"
+- `src/ura.ts`: tirada a opção "Falar com a equipe 🙋" do menu. Menu agora: 1 agendar, 2 ver meus agendamentos, 3 serviços e preços, 4 endereço e horário. Se o cliente digitar "atendente", ainda cai no handoff.
+- Banco (já feito pelo site): serviço "Corte Degradê" virou "Corte"; Acabamento, combos e outros cortes inativos.
+- Para instalar: `cd ~/prime-whatsapp-server && git pull && npm test` (211 ok) e depois `git archive --format=tar.gz -o ~/bot-atual.tgz HEAD && bash ~/instalar-leo.sh`. Não mexer em WAHA/waha2/n8n/portainer/caddy.
