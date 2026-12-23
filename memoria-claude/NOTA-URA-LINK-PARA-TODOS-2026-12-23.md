@@ -1,36 +1,36 @@
-# NOTA NOVA (23/12/2026) — URA: link para TODO cliente + Google/telefone
+# NOTA NOVA (23/12/2026, versão 2) — URA: agendamento SÓ pelo link
 
-Substitui o que as notas antigas diziam sobre "link só pra cliente novo". Sem segredos aqui.
+**Esta versão substitui a anterior e as notas antigas.** Sem segredos aqui.
 
-## Regra do Gabriel
-- TODO cliente que agenda pela URA recebe o link (novo ou antigo).
-- O link NUNCA segura nem bloqueia o agendamento de quem já tem conta.
-- Só o agendamento de cliente NOVO fica segurado (`signup_pending=true`) até o cadastro sair.
+## Regra do Gabriel (definitiva)
+1. Cliente manda "oi/bom dia" → bot mostra o menu numerado (1 agendar, 2 ver agendamentos, 3 …).
+2. Opção **1 = manda o link do site** (`PRIME_SITE_ORIGIN/?agendar`) para TODO cliente, novo ou antigo. O bot NÃO agenda mais pelo chat.
+3. O cliente agenda no site. Quando o agendamento nasce, o bot reconhece e manda "Recebemos seu agendamento ✅" no WhatsApp. Depois o barbeiro confirma e o aviso de confirmação que já existia (gatilho `appointment_confirmed_template`) sai igual.
+4. Quem entra com Google costuma não ter telefone: o site OBRIGA completar o telefone antes de usar o app/agendar (tela "Falta o telefone"). O telefone é necessário para o aviso do passo 3.
+5. Conta antiga com o mesmo e-mail do Google deve continuar (histórico preservado) — ver "Pendente" abaixo.
 
-## O que mudou (código novo, já testado: bot 206 testes, proto-ia 158, tudo verde)
-Repo do bot `prime-whatsapp-server`, branch `claude/equipe-sem-freio`, commit 8f56211:
-- `src/motor-agenda.ts` — `criarAgendamento` cria o link SEMPRE. `criarLinkDeCadastro(..., segurado)`: se falhar para cliente com conta, só devolve null (não há o que liberar). Resultado ganhou `segurado: boolean` (`semConta` continua existindo).
-- `src/ura.ts` — mensagem por tipo: `segurado` → `signup_link_message` ("Quase lá… cadastro rápido"); com conta → novo `existing_link_message` ("Prontinho! ✅ … para ver, remarcar ou cancelar entre aqui: {link}"). Texto editável em `whatsapp_ura_settings` (chave `existing_link_message`; placeholders {link} {servicos} {dia} {hora}).
-- `proto-ia/agenda-real.ts` — mesmo comportamento no caminho da IA.
-- Testes: `test/signup-link.test.ts`, `proto-ia/test/agenda-real.test.ts`.
+## Código (bot `prime-whatsapp-server`, branch `claude/equipe-sem-freio`; 210 testes verdes)
+- `src/ura.ts`: opção "agendar" responde com `agendar_link_message` (editável em `whatsapp_ura_settings`, placeholder `{link}`). Setting `agendar_modo = chat` religa o fluxo antigo pelo chat (só usado nos testes antigos).
+- `src/agendamento-site.ts` (NOVO) + `src/server.ts`: a cada 30 s acha agendamentos novos (criados nos últimos 15 min, `wa_ack_at` nulo, não `signup_pending`), pega o telefone (`client_phone` ou `clients.phone`) e enfileira `site_booking_ack_message` ({servicos} {dia} {hora}). Uma vez só por agendamento. Desliga com `site_booking_ack_enabled = false`.
+- `src/motor-agenda.ts`/`proto-ia/agenda-real.ts`: mudança anterior (link pra todos no fluxo de chat) continua válida só se `agendar_modo=chat`.
+- Teste novo: `test/agendar-link.test.ts`.
 
-## Banco (JÁ APLICADO no Supabase `yojvzwkvtedxqlohpuug`; arquivo em `supabase/migrations/20261223000000_*.sql` só documenta)
-`signup_link_confirm(p_token)`:
-- guarda o telefone do link em `clients.phone` se a conta ainda não tem (tira o 55, põe o 9 se vier sem);
-- se o agendamento já é de outra conta (`client_id` diferente de `auth.uid()`), responde `other_account` (ninguém rouba horário por link).
+## Banco (JÁ APLICADO em `yojvzwkvtedxqlohpuug`)
+- `appointments.wa_ack_at` (todos os existentes foram marcados como já avisados → nada velho é disparado).
+- Settings `agendar_link_message` e `site_booking_ack_message`.
+- `signup_link_confirm` agora salva o telefone do link e bloqueia link de outra conta (uso futuro; não é o caminho principal).
 
-## Site (já em master / Vercel) — `index.html`
-- `primeFoneDoLink()`: no 1º login com Google vindo do link, o telefone sai do link (`signup_link_info`) e a tela "Falta o telefone" não aparece. Conta antiga sem telefone também é preenchida.
-- Modal `?cadastro=`: se já está logado, confirma em 1 toque (`confirmaLogado`); botão "Continuar com o Google"; card para `other_account`.
-- Novidades id=8 (23/12).
+## Site (já em master) — `index.html`
+- `caEnter()`: conta sem telefone volta pra tela do telefone mesmo se a pessoa fechou o app (obrigatório).
+- Bootstrap do Google e modal `?cadastro=` com telefone vindo do link continuam, mas não são o caminho principal.
+- Novidades id 8.
 
-## Google + e-mail antigo (pergunta do Gabriel)
-- `clients` tem índice único em `email` (`clients_email_key`). Conta Google com o MESMO e-mail de conta antiga: depende do Supabase juntar as identidades (provider) — NÃO confirmado neste projeto. Se NÃO juntar, o Google cria um usuário novo e o insert em `clients` bate no índice único → o cliente cai na tela de telefone sem conta ligada.
-- TESTAR (PC Mestre / Gabriel): entrar com Google usando o e-mail de um cliente antigo de teste. Esperado: mesma conta, histórico preservado. Se criar usuário novo: ligar "Link accounts with same email" (Auth › Settings) ou tratar no bootstrap (achar `clients` por e-mail e migrar o id) — decidir com o Gabriel antes.
-- Telefone digitado à mão continua sem verificação; o do link é confiável (veio por WhatsApp). Possível melhoria: código por WhatsApp.
+## Pendente / testar (PC Mestre + Gabriel)
+- Google com e-mail de cliente ANTIGO: precisa dar a mesma conta (histórico preservado). Não confirmado: se criar usuário novo, o insert em `clients` bate no índice único de e-mail. Se acontecer, ligar "link accounts with same email" no Supabase Auth ou migrar por e-mail no bootstrap — decidir com o Gabriel.
+- Telefone digitado não é verificado (possível código por WhatsApp no futuro).
+- Opção 3 "cancelar" e outras seguem como estavam.
 
-## Como testar e subir ("meter marcha")
-1. `cd /opt/assistente` (ou onde está o repo) → `git pull` da branch `claude/equipe-sem-freio`; `npm test` (esperado 206) e `cd proto-ia && npm test` (158).
-2. Subir o bot com o `deploy/instalar-leo.sh` / rebuild do container `proto-ia-assistente-1` (só ele; NÃO mexer em waha2, n8n, portainer, caddy, /mnt/hd).
-3. Teste real: (a) número sem conta agenda pela URA → recebe "Quase lá" + link, horário segurado; (b) número COM conta agenda → recebe "Prontinho" + link, horário NÃO segurado; (c) abrir o link (a) com Google → telefone preenchido, sem tela de telefone, confirma; (d) abrir o link (b) logado → confirma em 1 toque; (e) abrir o link de outra conta → "link é de outra conta".
-4. Regras fixas: nada de segredo em chat/arquivo; não force-push; estorno só pelo app.
+## Subir
+1. `git pull` da branch; `npm test` (210) e `cd proto-ia && npm test` (158).
+2. Rebuild só do `proto-ia-assistente-1` (não mexer em waha2, n8n, portainer, caddy, /mnt/hd).
+3. Teste real: mandar "oi" → "1" → recebe o link; agendar no site → em até ~30 s chega "Recebemos seu agendamento"; entrar com Google sem telefone → tela do telefone aparece e não dá para pular.

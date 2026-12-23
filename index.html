@@ -3679,6 +3679,9 @@ function caShow(id){document.querySelectorAll('#clientApp .screen').forEach(s=>s
 function caShowSignup(){document.getElementById('ca-login-form').style.display='none';document.getElementById('ca-signup-form').style.display='block'}
 function caShowLogin(){document.getElementById('ca-signup-form').style.display='none';document.getElementById('ca-login-form').style.display='block'}
 function caEnter(){
+  // Telefone é obrigatório pra agendar (a confirmação vai pelo WhatsApp): conta sem telefone volta pra tela do telefone,
+  // mesmo se a pessoa fechou o app no meio (ex.: entrou com o Google e pulou a tela).
+  if(primeAccountCache && primeAccountCache.id && !String(primeAccountCache.phone||'').replace(/\D/g,'').match(/^\d{10,}$/)){ caAskPhone(false); return; }
   caShow('ca-screen-home');
   document.getElementById('ca-tabbar').style.display='';
   document.getElementById('clientApp').classList.add('logged');
