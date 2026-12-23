@@ -52,7 +52,7 @@ A IA no atendimento "não está dando conta": os clientes não respeitam o que e
 - dias fechados/folgas (`shop_closed_days`, `agenda_blocks`) — hoje só trata domingo;
 - regra do Primeiro corte/cupom só com Miguel e Caio (`aceita_promocao`);
 - planos/assinaturas (`planos`, `assinaturas`, `plano_do_cliente`, `registrar_uso_plano`);
-- link de pagamento (InfinitePay) após agendar;
+- link **opcional** de pagamento (InfinitePay) após agendar, só se o Gabriel quiser (ver esclarecimento no fim);
 - **remarcar** (só existe cancelar);
 - áudio/foto (precisa de resposta padrão ou encaminhar para a equipe — decisão pendente do Gabriel).
 
@@ -69,3 +69,8 @@ A IA no atendimento "não está dando conta": os clientes não respeitam o que e
 - Risco: o bot e a WAHA rodam em máquina fora da conta do Gabriel; planejar migração para o home server ou VPS própria.
 - Caso a investigar: cliente (final 499960680) escreveu em 22/12 às 10:24 pedindo horário 15h45 e não há resposta nas mensagens; e dois lançamentos duplicados do Juan Bezerra às 10:33 (agendamentos #907 e #908) para conferir.
 - Outra sessão Claude (servidor de casa) perguntou sobre instalar "dois bots" na VPS; o Gabriel ainda não disse quais são. Não agir sem pedido direto dele.
+
+## Esclarecimento sobre links na URA (confirmado no código em 23/12/2026)
+- A URA **agenda direto pelo WhatsApp** (serviço → barbeiro → dia → horário → confirmar). Ela **não** manda link para tudo.
+- Ela só manda link para **cliente novo, sem conta cadastrada**: o link de **cadastro rápido** (`appointment_signup_links`, `/?cadastro=TOKEN`), e o agendamento fica segurado (`signup_pending`) até a pessoa se cadastrar. Cliente com conta agenda sem nenhum link (`src/motor-agenda.ts`, `needsSignup = !existingClient`).
+- Quando listo "link de pagamento" como faltando na URA, é outra coisa: o link **opcional de pagamento** (InfinitePay) que a IA oferece depois de agendar. Não é para a URA mandar link em todo agendamento; só incluir se o Gabriel pedir.

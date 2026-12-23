@@ -36,7 +36,7 @@ A URA já existe em `src/ura.ts` / `src/ura-shared.ts` / `src/motor-agenda.ts` (
 - dias fechados e folgas (`shop_closed_days`, `agenda_blocks`) — hoje só trata domingo;
 - regra do **Primeiro corte/cupom só com Miguel e Caio** (`barbers.aceita_promocao`);
 - planos/assinaturas (`planos`, `assinaturas`, `plano_do_cliente`, `registrar_uso_plano`);
-- link de pagamento (InfinitePay) após agendar;
+- link **opcional** de pagamento (InfinitePay) após agendar, só se o Gabriel quiser (ver esclarecimento no fim);
 - **remarcar** (só existe cancelar);
 - áudio/foto (decisão pendente do Gabriel: responder "digite uma opção" ou passar para a equipe).
 
@@ -66,3 +66,8 @@ Ordem sugerida: (1) ensinar as regras à URA com testes; (2) testar com o númer
 1. Leia `memoria-claude/project_handoff-urA-2026-12.md` e `deploy/LEIA-ME.md` (repo do bot).
 2. Pergunte ao Gabriel: o resultado da instalação do pacote, quais são "os dois bots", e as duas decisões abertas (áudio/foto na URA; recorrência agora ou depois).
 3. Confira o estado no Supabase (`whatsapp_conexao`, `whatsapp_ura_settings`: `bot_enabled`, `outbox_paused`; últimas linhas de `whatsapp_messages`) antes de agir.
+
+## Esclarecimento sobre links na URA (confirmado no código em 23/12/2026)
+- A URA **agenda direto pelo WhatsApp** (serviço → barbeiro → dia → horário → confirmar). Ela **não** manda link para tudo.
+- Ela só manda link para **cliente novo, sem conta cadastrada**: o link de **cadastro rápido** (`appointment_signup_links`, `/?cadastro=TOKEN`), e o agendamento fica segurado (`signup_pending`) até a pessoa se cadastrar. Cliente com conta agenda sem nenhum link (`src/motor-agenda.ts`, `needsSignup = !existingClient`).
+- Quando listo "link de pagamento" como faltando na URA, é outra coisa: o link **opcional de pagamento** (InfinitePay) que a IA oferece depois de agendar. Não é para a URA mandar link em todo agendamento; só incluir se o Gabriel pedir.
