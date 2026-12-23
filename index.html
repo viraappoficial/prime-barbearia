@@ -7200,7 +7200,8 @@ async function baZapResolveWaInfo(chatIds, force){
 function baZapTitleFor(chatId, phone){
   const waName = baZapWaInfoCache[chatId] && baZapWaInfoCache[chatId].name;
   const clientName = phone ? baZapNamesCache[phone] : null;
-  return waName || clientName || baZapFormatPhone(phone) || chatId;
+  // Nome do CADASTRO do Prime primeiro (é o nome de verdade); sem cadastro, o nome do WhatsApp; senão o telefone
+  return clientName || waName || baZapFormatPhone(phone) || chatId;
 }
 function baZapAvatarHtml(chatId, title){
   const pic = baZapWaInfoCache[chatId] && baZapWaInfoCache[chatId].pictureUrl;
@@ -7931,7 +7932,7 @@ async function baZapRenderFicha(){
   const note = (noteRow && noteRow.note) || '';
   if(chatId !== baZapCurrentChat) return; // trocou de conversa enquanto carregava
   const waName = baZapWaInfoCache[chatId] && baZapWaInfoCache[chatId].name;
-  const title = waName || (client ? client.name : (baZapFormatPhone(phone) || chatId));
+  const title = (client ? client.name : null) || waName || baZapFormatPhone(phone) || chatId;
   const cutsHtml = cuts.length
     ? cuts.map(c=>`<div class="ba-cli-row"><span class="lbl">${baFormatDate(c.day)}</span><span class="val">${primeEsc((c.services||[]).join(', '))}</span></div>`).join('')
     : '<div class="ba-zap-empty" style="padding:.6rem 0">Nenhum corte concluído registrado.</div>';
