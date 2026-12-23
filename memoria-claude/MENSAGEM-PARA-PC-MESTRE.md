@@ -1,3 +1,5 @@
+> ⚠️ ATUALIZADO 23/12: a regra de links mudou. Leia `NOTA-URA-LINK-PARA-TODOS-2026-12-23.md` (código novo já pronto e testado).
+
 ---
 name: Mensagem para o PC Mestre (explicação completa de como tudo funciona)
 description: Texto para a sessão do servidor de casa assumir o projeto Prime: arquitetura, fluxos, o que foi feito, o que está em andamento e as regras

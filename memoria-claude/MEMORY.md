@@ -1,3 +1,4 @@
+- [NOTA NOVA 23/12 — URA: link para TODO cliente + Google/telefone](NOTA-URA-LINK-PARA-TODOS-2026-12-23.md) — LEIA PRIMEIRO; substitui a regra antiga
 - [Novidades após alterações](feedback_novidades-apos-alteracoes.md) — regra do Gabriel (2026-11-30): ao terminar alterações visíveis para a equipe, já lançar na tela Novidades (tabela `novidades`), uma por dia, sem pedir de novo.
 - [Confirm understanding + no deferring](feedback_confirm-understanding.md) — paraphrase back when asked "me entende?"; execute now, don't punt to "depois".
 - [Push periodically](feedback_push-periodically.md) — commit/push to origin routinely without asking each time on prime-barbearia.
