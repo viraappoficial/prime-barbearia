@@ -6220,7 +6220,7 @@ c-56 31 -115 101 -142 171 -17 44 -22 157 -8 180 5 7 31 22 58 32 68 28 190
           <p style="color:var(--prata-dim);font-size:.8rem;margin-bottom:.9rem">Serviços, combos e tratamentos aparecem tanto no agendamento quanto na página principal. Desativar um serviço tira ele dos dois lugares sem apagar o histórico de atendimentos antigos.</p>
           <div id="ba-servicos-list"></div>
           <div class="ba-slabel" id="ba-servico-form-title">Novo serviço</div>
-          <div class="ba-field"><label>Nome</label><input type="text" id="ba-servico-nome" placeholder="Ex: Corte Degradê"></div>
+          <div class="ba-field"><label>Nome</label><input type="text" id="ba-servico-nome" placeholder="Ex: Corte"></div>
           <div class="ba-field"><label>Descrição (aparece na página principal)</label><input type="text" id="ba-servico-desc" placeholder="Ex: Fade moderno com acabamento na navalha."></div>
           <div class="ba-field"><label>Notas para a IA (o cliente não vê)</label><textarea id="ba-servico-ia" rows="4" placeholder="O que é, pra quem serve, o que inclui, diferença pros parecidos, manutenção... A IA usa só isto (não a descrição do site) pra explicar e indicar este serviço." style="width:100%;resize:vertical"></textarea></div>
           <div style="display:flex;gap:.6rem;flex-wrap:wrap">
@@ -15784,7 +15784,7 @@ function baPdvWhenCheck(){
 // ── Planos: plano ativo do cliente e cobertura dos serviços da comanda ──
 // Qualquer corte vale 1 corte e qualquer barba vale 1 barba (services.conta_no_plano). O que o plano cobre sai a R$ 0,00 e vira
 // "uso de plano" (tipo próprio, fora de receita/comissão/ticket médio); o que não tem saldo é cobrado pelo preço avulso.
-const PLANO_REF = {corte:'Corte Degradê', barba:'Barba Express', sobrancelha:'Sobrancelha'};   // preço avulso de cada parte de um combo
+const PLANO_REF = {corte:'Corte', barba:'Barba Express', sobrancelha:'Sobrancelha'};   // preço avulso de cada parte de um combo
 let baPlanosCache = null, baPdvPlanoTok = 0;
 async function baFetchPlanos(){
   if(baPlanosCache) return baPlanosCache;
