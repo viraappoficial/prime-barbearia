@@ -70,7 +70,8 @@ A IA no atendimento "não está dando conta": os clientes não respeitam o que e
 - Caso a investigar: cliente (final 499960680) escreveu em 22/12 às 10:24 pedindo horário 15h45 e não há resposta nas mensagens; e dois lançamentos duplicados do Juan Bezerra às 10:33 (agendamentos #907 e #908) para conferir.
 - Outra sessão Claude (servidor de casa) perguntou sobre instalar "dois bots" na VPS; o Gabriel ainda não disse quais são. Não agir sem pedido direto dele.
 
-## Esclarecimento sobre links na URA (confirmado no código em 23/12/2026)
-- A URA **agenda direto pelo WhatsApp** (serviço → barbeiro → dia → horário → confirmar). Ela **não** manda link para tudo.
-- Ela só manda link para **cliente novo, sem conta cadastrada**: o link de **cadastro rápido** (`appointment_signup_links`, `/?cadastro=TOKEN`), e o agendamento fica segurado (`signup_pending`) até a pessoa se cadastrar. Cliente com conta agenda sem nenhum link (`src/motor-agenda.ts`, `needsSignup = !existingClient`).
-- Quando listo "link de pagamento" como faltando na URA, é outra coisa: o link **opcional de pagamento** (InfinitePay) que a IA oferece depois de agendar. Não é para a URA mandar link em todo agendamento; só incluir se o Gabriel pedir.
+## REGRA DO GABRIEL sobre links na URA (23/12/2026) — vale acima de tudo que está escrito antes
+- **TODO cliente, novo ou antigo, recebe o link** na URA ao agendar. Essa é a regra dele. Ele já explicou isso mais de uma vez; não pergunte de novo se é para todos.
+- O código atual (`src/motor-agenda.ts`, `needsSignup = !existingClient`; `src/ura.ts`) faz o **contrário**: só cliente novo recebe link (cadastro rápido) e cliente com conta agenda sem link. **Isso está errado e precisa ser mudado.**
+- Cuidado ao mudar: o link de cadastro hoje **segura** o agendamento (`signup_pending`) até a pessoa se cadastrar. Para cliente que já tem conta, o link não pode segurar nem bloquear o agendamento. Defina com o Gabriel apenas **qual link** vai para quem já tem conta (confirmar/pagar ou entrar no app); a regra "todos recebem" não está em discussão.
+- Quando falei em "link de pagamento" faltando na URA, era o link opcional de pagamento da InfinitePay que a IA manda depois de agendar.
