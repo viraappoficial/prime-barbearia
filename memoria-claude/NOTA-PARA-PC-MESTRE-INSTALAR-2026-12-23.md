@@ -37,3 +37,9 @@ Site (já em master/Vercel) — `index.html`: `caEnter()` volta para a tela do t
 - Telefone digitado não é verificado (qualquer número com 10+ dígitos passa). Melhoria futura: código por WhatsApp.
 - URA ainda sem: dias fechados, regra do Primeiro corte/promo, planos, remarcar, áudio/foto. Léo de recorrência no WhatsApp: a planejar.
 - Pendências do site não ligadas a isto: botão admin "Enviar link de senha pelo WhatsApp" (função `link-senha` já existe), estorno Murilo, duplicados #907/#908.
+
+---
+## ATUALIZAÇÃO 23/12 (tarde) — feito direto no banco, NADA para instalar
+1. **Cardápio de cortes:** desativados (`services.active=false`, nada apagado, histórico intacto) todos os combos (ids 9–13) e os cortes Social (1) e Raspado (3). Ficam ativos: **Corte Degradê R$45 (id 2)**, **Corte Infantil R$35 (id 4)**, mais Acabamento, Barba Express, Barbaterapia, Sobrancelha, tratamentos e o "Primeiro corte" (id 22, promo — decisão do Gabriel pendente se sai também). Para voltar um serviço: `update services set active=true where id=…`.
+2. **Atendimento:** liberados para o bot os 13 contatos que estavam "assumidos pela equipe" (`assumed_by`/`handoff_requested` limpos). A equipe pode assumir de novo pelo botão no Prime Staff.
+3. **Nomes trocados no Zap (em análise, sem mudança ainda):** o nome exibido vem de `whatsapp_contacts.wa_name` (nome de perfil que o cliente escolheu no WhatsApp, ex.: "F", ".", "v", emojis), gravado a cada mensagem (`src/evolution-webhook.ts:27`, `proto-ia/chat-app.ts:70`) e sobrescrito sempre que o cliente muda o perfil. A URA também usa `wa_name` como nome do agendamento (`src/ura.ts:213`). Aguardando o Gabriel definir a regra do nome (WhatsApp vs. nome do cadastro).
